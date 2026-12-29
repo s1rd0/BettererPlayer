@@ -84,7 +84,7 @@ and license texts. This independent project is unaffiliated with VideoLAN.
         if (Test-Path -LiteralPath $tempZip) { Remove-Item -LiteralPath $tempZip }
     }
     $checksums='dist/BettererPlayer-Rust-SHA256SUMS.txt'
-    @($zipPath,$sourcePath) | ForEach-Object {
+    @($exe.FullName,$zipPath,$sourcePath) | ForEach-Object {
         (Get-FileHash -LiteralPath $_).Hash.ToLowerInvariant()+'  '+[IO.Path]::GetFileName($_)
     } | Set-Content -Encoding ascii -LiteralPath $checksums
     Write-Host "Portable build $version"
