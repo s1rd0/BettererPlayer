@@ -147,6 +147,15 @@ struct CheckSuite {
         expect(click(A::Folder)&&p.ui.panel==Panel::Browse,"folder button opens custom picker");
         expect(until([&]{return !p.browser.pending;}),"directory worker returns");
         settle();
+        p.keyDown('F',true,false,false);
+        for(auto pair:std::array<std::pair<int,wchar_t>,3>{{{'A',L'ą'},{'C',L'ć'},{'L',L'ł'}}}){
+            p.keyDown(pair.first,true,false,true);p.typeChar(pair.second);
+        }
+        expect(p.edit==Field::Filter&&p.input(Field::Filter).text==L"ąćł","Polish AltGr letters do not trigger shortcut keys");
+        p.input(Field::Filter).assign(L"");p.edited(Field::Filter);p.keyDown('L',true,false,false);
+        expect(p.edit==Field::Path&&p.input(Field::Path).text==file.parent_path().wstring(),"Ctrl+L selects the full folder path");
+        p.keyDown(VK_ESCAPE,false,false,false);settle();
+        expect(p.ui.panel==Panel::Browse&&p.edit==Field::None&&p.browser.trail.size()==1&&p.browser.trail.front().first==L"Wideo","Escape returns to the folder breadcrumbs");
         int idx=-1;
         for(int i=0;i<int(p.browser.visible.size());++i)if(p.browser.files[p.browser.visible[i]].path==file)idx=i;
         if(!expect(idx>=0,"target file listed"))return;

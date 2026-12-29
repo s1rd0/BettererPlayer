@@ -5,7 +5,10 @@ Push-Location -LiteralPath (Split-Path $PSScriptRoot)
 try {
     & ./build.ps1 -Diagnostics -Toolchain $Toolchain
 
-    $ffargs = if ($Stress) { @('--stress') } else { @() }
+    # Keep a single flag in an array. Splatting a scalar string sends one
+    # argument per character to Python in PowerShell.
+    $ffargs = @()
+    if ($Stress) { $ffargs += '--stress' }
     py ./tests/make_media.py @ffargs
     if ($LASTEXITCODE) {throw 'Failed to generate media fixtures'}
     $out = Join-Path $PWD ('build/tests-' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
@@ -13,6 +16,7 @@ try {
     $sample = Join-Path $PWD 'build/Media/Nad jeziorem.mp4'
     function Test-BettererPlayer {
         param([string]$Group, [string]$Mode, [string]$Media = $sample, [switch]$Software)
+        if (!(Test-Path -LiteralPath $Media -PathType Leaf)) { throw "Missing test media $Media" }
         $folder = Join-Path $out $Group
         $options = "$Mode ""$folder"" --sample ""$Media"""
         if ($Software) { $options += ' --warp' }

@@ -122,6 +122,9 @@
             }
             keys[recordingKey].key=candidate;recordingKey=-1;dirty();return true;
         }
+        // Windows reports AltGr as Ctrl+Alt. Leave input such as ą, ć, ł
+        // for WM_CHAR instead of invoking Ctrl+A, Ctrl+C or Ctrl+L.
+        if(edit!=Field::None&&ctrl&&alt&&vk>='A'&&vk<='Z')return true;
         if(ui.panel==Panel::Browse&&!choice.shown()){
             if(vk==VK_ESCAPE&&edit==Field::Path){
                 input(Field::Path).assign(browser.dir.wstring());edit=Field::None;focus={};invalidate();return true;
@@ -154,7 +157,11 @@
                 else acceptDialog();
                 return true;
             }
-            if(input(edit).key(wnd,vk,ctrl,shift,edit==Field::URL)){edited(edit);return true;}
+            if(input(edit).key(wnd,vk,ctrl,shift,edit==Field::URL)){
+                if(vk==VK_BACK||vk==VK_DELETE||(ctrl&&(vk=='V'||vk=='X')))edited(edit);
+                else {blink=now;invalidate();}
+                return true;
+            }
             return true;
         }
         if(keyboard&&focus&&(vk==VK_RETURN||vk==VK_SPACE)){
