@@ -1,3 +1,7 @@
+#[cfg(feature = "standalone")]
+#[path = "tools/embed.rs"]
+mod embed;
+
 use std::{
     env, fs,
     path::{Path, PathBuf},
@@ -20,6 +24,8 @@ fn main() {
         "Build with the Windows x64 MSVC target"
     );
     let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
+    #[cfg(feature = "standalone")]
+    embed::pack(&out);
     for path in [
         "assets",
         "shockglass",
@@ -57,12 +63,25 @@ fn main() {
         let stem = file.file_stem().unwrap().to_str().unwrap();
         index.push_str(&format!("({stem:?},include_bytes!(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/assets/{stem}.png\")) as &[u8]),\n"));
     }
+    // Each directory entry points to its own PNG. A zero width denotes 256px
+    // in the Windows icon format. The same artwork is used inside the player.
+    let sizes = [16u32, 20, 24, 32, 40, 48, 64, 96, 128, 256];
+    let mut ico = vec![0, 0, 1, 0, sizes.len() as u8, 0];
+    let mut pictures = Vec::new();
+    for size in sizes {
+        let path = format!("/assets/brand/{size}.png");
+        let bytes = fs::read(&path[1..]).unwrap();
+        assert_eq!(&bytes[16..20], &size.to_be_bytes());
+        assert_eq!(&bytes[20..24], &size.to_be_bytes());
+        let offset = 6 + sizes.len() * 16 + pictures.len();
+        ico.extend_from_slice(&[size as u8, size as u8, 0, 0, 1, 0, 32, 0]);
+        ico.extend((bytes.len() as u32).to_le_bytes());
+        ico.extend((offset as u32).to_le_bytes());
+        pictures.extend_from_slice(&bytes);
+        index.push_str(&format!("(\"brand-{size}\",include_bytes!(concat!(env!(\"CARGO_MANIFEST_DIR\"), {path:?})) as &[u8]),\n"));
+    }
     fs::write(out.join("icons.rs"), index + "]").unwrap();
-    let png = fs::read("assets/title-logo.png").unwrap();
-    let mut ico = vec![0, 0, 1, 0, 1, 0, png[19], png[23], 0, 0, 1, 0, 32, 0];
-    ico.extend((png.len() as u32).to_le_bytes());
-    ico.extend(22u32.to_le_bytes());
-    ico.extend(png);
+    ico.extend(pictures);
     fs::write(out.join("player.ico"), ico).unwrap();
 
     // Keep resource paths relative so rc.exe also works in a Unicode checkout.

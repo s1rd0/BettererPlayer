@@ -218,7 +218,7 @@ impl App {
             Panel::About => {
                 self.modal(g, b, "About");
                 let gap = if b.h < 430. { 39. } else { 46. };
-                g.icon("title-logo", row(6., 70.), 1., 3., 0);
+                g.brand(row(6., 70.), 64.);
                 g.text(
                     &format!("{APP_NAME} {VERSION}"),
                     row(87., 40.),
@@ -557,57 +557,8 @@ impl App {
         let compact = b.h < 550.;
         g.fill(b, 0x0e0e0e, 12., 1.);
         if first {
-            let size = if compact { 58. } else { 115. };
-            let logo = b.center(size * 0.85, size).offset(0., -b.h * 0.26);
-            let xy = |x: f32, y: f32| (logo.x + x * logo.w, logo.y + y * logo.h);
-            g.polygon(
-                &[
-                    xy(0.446, 0.045),
-                    xy(0.56, 0.045),
-                    xy(0.6, 0.18),
-                    xy(0.4, 0.18),
-                ],
-                g.accent,
-            );
-            g.dot(
-                logo.cx(),
-                logo.y + logo.h * 0.053,
-                logo.w * 0.056,
-                g.accent,
-                1.,
-            );
-            g.polygon(
-                &[
-                    xy(0.342, 0.33),
-                    xy(0.50, 0.355),
-                    xy(0.658, 0.33),
-                    xy(0.724, 0.495),
-                    xy(0.5, 0.544),
-                    xy(0.276, 0.495),
-                ],
-                g.accent,
-            );
-            g.polygon(
-                &[
-                    xy(0.222, 0.641),
-                    xy(0.50, 0.716),
-                    xy(0.778, 0.641),
-                    xy(0.858, 0.867),
-                    xy(0.142, 0.867),
-                ],
-                g.accent,
-            );
-            g.fill(
-                rect(
-                    logo.x + logo.w * 0.074,
-                    logo.y + logo.h * 0.812,
-                    logo.w * 0.852,
-                    logo.h * 0.13,
-                ),
-                g.accent,
-                logo.h * 0.035,
-                1.,
-            );
+            let size = if compact { 56. } else { 96. };
+            g.brand(b.offset(0., -b.h * 0.26), size);
             g.text(
                 tr("Welcome to Betterer Player"),
                 b.center(b.w - 48., 44.).offset(0., -b.h * 0.098),
@@ -617,7 +568,7 @@ impl App {
             );
             let w = (b.w - 60.).min(596.);
             for (i, s) in [
-                "Play videos and music with the built-in VLC engine.",
+                "Drop a video or song onto the window to play it.",
                 "Choose where to start browsing your library.",
             ]
             .into_iter()
@@ -658,13 +609,7 @@ impl App {
             let display = rect(b.x + 17., b.y + 18., b.w - 34., b.h - 125.);
             g.fill(display, 0x0a0a0a, 6., 1.);
             g.fill(rect(display.x, display.y, display.w, 27.), 0x1b1b1b, 5., 1.);
-            g.icon(
-                "title-logo",
-                rect(display.x + 4., display.y, 28., 27.),
-                1.,
-                0.72,
-                0,
-            );
+            g.brand(rect(display.x + 4., display.y, 28., 27.), 20.);
             let title = display
                 .center(display.w - 20., 41.)
                 .offset(0., -display.h * 0.26);
@@ -713,7 +658,7 @@ impl App {
             }
             let bar = rect(display.x, display.bottom() - 32., display.w, 32.);
             g.fill(bar, 0x1b1b1b, 0., 1.);
-            g.icon("play", rect(bar.x + 36., bar.y, 39., 32.), 1., 0.72, 0);
+            Self::transport(g, rect(bar.x + 36., bar.y + 6., 39., 20.), false, 0.);
             let seek = rect(bar.x + 93., bar.y + 7., bar.w - 126., 18.);
             g.fill(seek, 0x080808, 4., 1.);
             g.fill(

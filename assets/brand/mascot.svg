@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="352" height="376" viewBox="0 0 352 376" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <title>Betterer Player mascot</title>
+  <desc>A seated tabby wearing mint headphones with a play button on its collar.</desc>
+  <ellipse id="shadow" cx="176" cy="365" rx="125" ry="10" fill="#080714" fill-opacity="0.28"/>
+  <g id="tail">
+    <path d="M228 333C302 346 348 305 313 253C288 215 301 184 327 187" stroke="#1b1b2e" stroke-width="42"/>
+    <path d="M228 333C302 346 348 305 313 253C288 215 301 184 327 187" stroke="#c6c6d9" stroke-width="26"/>
+    <path d="M313 253C288 215 301 184 327 187" stroke="#fff9e9" stroke-width="26"/>
+    <path d="M313 253C288 215 301 184 327 187" stroke="#c6c6d9" stroke-width="26" stroke-linecap="butt" stroke-dasharray="9 11 8 100"/>
+  </g>
+  <g id="body">
+    <path d="M89 184C102 235 59 258 82 336Q84 362 118 362H215C245 362 263 344 259 310C254 269 210 260 195 184Z" fill="#fff9e9"/>
+    <path d="M179 196C188 253 219 268 225 295C238 330 207 347 166 351L167 362H215C245 362 263 344 259 310C254 269 210 260 195 184Z" fill="#c6c6d9"/>
+    <path d="M206 226Q177 231 186 242Q190 247 218 244ZM222 251Q193 253 200 265Q206 272 237 267Z" fill="#c6c6d9"/>
+    <path d="M89 184C102 235 59 258 82 336Q84 362 118 362H215C245 362 263 344 259 310C254 269 210 260 195 184Z" stroke="#1b1b2e" stroke-width="8"/>
+    <path d="M225 295C197 275 175 307 175 326" stroke="#1b1b2e" stroke-width="8"/>
+  </g>
+  <g id="paws" fill="#fff9e9" stroke="#1b1b2e" stroke-width="8">
+    <path d="M83 325C62 330 58 362 79 362H110C122 362 124 354 124 337V289"/>
+    <path d="M124 338C113 345 113 362 126 362H155C168 362 175 355 175 341V286"/>
+    <path d="M85 360L86 353M137 360L138 353M196 360L197 353" stroke-width="6"/>
+  </g>
+  <g id="head" transform="translate(7 5)">
+    <g id="headband">
+      <path d="M17 136V114C17 49 67 8 128 8C189 8 239 49 239 114V136H218V114C218 63 178 31 128 31C78 31 38 63 38 114V136Z" fill="#31cebb"/>
+      <path d="M44 47C66 22 96 11 128 11S190 22 212 47" stroke="#82f5d6" stroke-width="9"/>
+      <path d="M17 136V114C17 49 67 8 128 8C189 8 239 49 239 114V136H218V114C218 63 178 31 128 31C78 31 38 63 38 114V136Z" stroke="#1b1b2e" stroke-width="8"/>
+      <path d="M66 42C100 18 156 18 190 42L180 56C148 38 108 38 76 56Z" fill="#3c3b57" stroke="#1b1b2e" stroke-width="7"/>
+    </g>
+    <g id="collar">
+      <path d="M78 171H178V201C178 221 78 221 78 201Z" fill="#22b8ab" stroke="#1b1b2e" stroke-width="8"/>
+    </g>
+    <g id="cat">
+      <path d="M40 104C35 89 35 63 39 48Q41 38 51 41C66 45 83 56 94 67Q128 59 162 67C173 56 190 45 205 41Q215 38 217 48C221 63 221 89 216 104C222 114 225 127 225 141C225 181 188 202 128 202C68 202 31 181 31 141C31 127 34 114 40 104Z" fill="#fff9e9"/>
+      <path d="M33 140C41 174 77 187 128 187C179 187 215 174 223 140C225 182 187 202 128 202S31 182 33 140Z" fill="#c6c6d9"/>
+      <path d="M55 92Q51 76 54 61Q65 64 79 78C69 81 62 86 55 92ZM201 92Q205 76 202 61Q191 64 177 78C187 81 194 86 201 92Z" fill="#ff9495"/>
+      <path d="M104 66L108 92C109 100 118 100 119 92L122 64ZM152 66L148 92C147 100 138 100 137 92L134 64Z" fill="#c3c4d6"/>
+      <path d="M40 104C35 89 35 63 39 48Q41 38 51 41C66 45 83 56 94 67Q128 59 162 67C173 56 190 45 205 41Q215 38 217 48C221 63 221 89 216 104C222 114 225 127 225 141C225 181 188 202 128 202C68 202 31 181 31 141C31 127 34 114 40 104Z" stroke="#1b1b2e" stroke-width="8"/>
+    </g>
+    <g id="face">
+      <ellipse cx="76" cy="146" rx="14" ry="8" fill="#ffaaa5"/>
+      <ellipse cx="180" cy="146" rx="14" ry="8" fill="#ffaaa5"/>
+      <path d="M91 117V130M165 117V130" stroke="#1b1b2e" stroke-width="14"/>
+      <path d="M119 136C119 131 137 131 137 136C137 139 131 145 128 145S119 139 119 136Z" fill="#1b1b2e"/>
+      <path d="M128 141V146M106 149C111 159 123 158 128 146C133 158 145 159 150 149" stroke="#1b1b2e" stroke-width="7"/>
+    </g>
+    <g id="headphones">
+      <g id="left-earcup">
+        <path d="M34 99C17 99 6 112 6 133V144C6 166 17 178 35 178H41V99Z" fill="#32cfbb"/>
+        <path d="M7 138C7 158 18 165 38 164V178C16 178 7 162 7 138Z" fill="#1b9399"/>
+        <path d="M14 125Q16 108 30 108" stroke="#87f4d4" stroke-width="7"/>
+        <path d="M34 99C17 99 6 112 6 133V144C6 166 17 178 35 178H41V99Z" stroke="#1b1b2e" stroke-width="8"/>
+        <rect x="31" y="95" width="21" height="87" rx="10.5" fill="#3c3b57" stroke="#1b1b2e" stroke-width="8"/>
+      </g>
+      <g id="right-earcup" transform="translate(256 0) scale(-1 1)">
+        <path d="M34 99C17 99 6 112 6 133V144C6 166 17 178 35 178H41V99Z" fill="#32cfbb"/>
+        <path d="M7 138C7 158 18 165 38 164V178C16 178 7 162 7 138Z" fill="#1b9399"/>
+        <path d="M14 125Q16 108 30 108" stroke="#87f4d4" stroke-width="7"/>
+        <path d="M34 99C17 99 6 112 6 133V144C6 166 17 178 35 178H41V99Z" stroke="#1b1b2e" stroke-width="8"/>
+        <rect x="31" y="95" width="21" height="87" rx="10.5" fill="#3c3b57" stroke="#1b1b2e" stroke-width="8"/>
+      </g>
+    </g>
+    <g id="play-tag">
+      <path d="M105 197C105 190 111 187 117 190L158 212C165 215.5 165 222 158 225L117 247C111 250 105 247 105 240Z" fill="#ffce67"/>
+      <path d="M105 236L154 210L162 218L158 225L117 247C111 250 105 247 105 240Z" fill="#ee9957"/>
+      <path d="M105 197C105 190 111 187 117 190L158 212C165 215.5 165 222 158 225L117 247C111 250 105 247 105 240Z" stroke="#1b1b2e" stroke-width="8"/>
+    </g>
+  </g>
+</svg>

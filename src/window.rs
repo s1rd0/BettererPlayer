@@ -315,6 +315,10 @@ fn known(id: &GUID) -> PathBuf {
         s.into()
     }
 }
+pub(crate) fn local_data() -> PathBuf {
+    known(&FOLDERID_LocalAppData)
+}
+
 fn locations() -> Location {
     let videos = known(&FOLDERID_Videos);
     let music = known(&FOLDERID_Music);
@@ -389,13 +393,16 @@ impl Host {
         unsafe {
             let instance = GetModuleHandleW(null());
             let icon = LoadIconW(instance, 1usize as _);
+            // Leave hIconSm unset so Windows picks the small variant from
+            // the multi-resolution group rather than shrinking the big one.
+            ensure!(!icon.is_null(), "Cannot load the Betterer Player icon");
             let cls = WNDCLASSEXW {
                 cbSize: size_of::<WNDCLASSEXW>() as u32,
                 style: CS_DBLCLKS,
                 hInstance: instance,
                 lpfnWndProc: Some(procedure),
                 hIcon: icon,
-                hIconSm: icon,
+                hIconSm: null_mut(),
                 hCursor: LoadCursorW(null_mut(), IDC_ARROW),
                 lpszClassName: CLASS,
                 ..Default::default()
@@ -871,8 +878,12 @@ pub fn run(
     let mut prefs = if test {
         Settings::default()
     } else {
-        let app_data = known(&FOLDERID_LocalAppData);
-        ensure!(app_data.is_absolute(), "Cannot locate the user profile.");
+        let app_data = local_data();
+        ensure!(
+            app_data.is_absolute(),
+            "{}",
+            tr("Cannot locate the user profile.")
+        );
         Settings::load(app_data.join("BettererPlayer"))
     };
     if test {

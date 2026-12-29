@@ -5,7 +5,7 @@ param([switch]$Check)
 $ErrorActionPreference = 'Stop'
 Push-Location -LiteralPath (Split-Path -Parent $PSScriptRoot)
 try {
-    $metadata = cargo.exe metadata --offline --locked --format-version 1 --filter-platform x86_64-pc-windows-msvc
+    $metadata = cargo.exe metadata --offline --locked --features standalone --format-version 1 --filter-platform x86_64-pc-windows-msvc
     if ($LASTEXITCODE) { throw 'Build the player before collecting license notices.' }
     $licenses = [ordered]@{}
     foreach ($package in ($metadata | ConvertFrom-Json).packages) {

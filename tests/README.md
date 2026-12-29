@@ -24,7 +24,7 @@ cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked -- --test-threads=1
 ```
 
-The generated media tests use the runtime in `dist/`. They run sequentially because libVLC and the UI language setting share process state. The mouse and keyboard tests click the rendered controls, change tracks while paused, exercise the animation preview and reorder a 10,000-item queue.
+The generated media tests use the runtime in `dist/`. The packaged EXE checks use an isolated engine cache under `build/` and remove it after the run. They run sequentially because libVLC and the UI language setting share process state. The mouse and keyboard tests click the rendered controls, change tracks while paused, exercise the animation preview and reorder a 10,000-item queue.
 
 ## Reading the benchmark
 
@@ -40,9 +40,9 @@ Use the same media, system, display adapter and power settings for both builds. 
 | `Glass` | Animating the track selector |
 | `Queue` | Drawing the visible rows of a 10,000-item queue |
 
-The last four columns average 120 draws at 1920 × 1080 after eight warm-up draws. These measurements exclude real-time video decoding and do not predict a monitor's frame rate. Startup timings begin inside the process and exclude the Windows process loader.
+The last four columns average 120 draws at 1920 × 1080 after eight warm-up draws. These measurements exclude real-time video decoding and do not predict a monitor's frame rate. Startup timings begin inside the process. They exclude the Windows process loader and the standalone engine extraction and verification steps.
 
-## Testing the release ZIP
+## Testing the release EXE and ZIP
 
 ```powershell
 ./tools/package.ps1
@@ -51,4 +51,6 @@ The last four columns average 120 draws at 1920 × 1080 after eight warm-up draw
 
 Generate the sample video first with `./tests/run.ps1` or `py ./tests/make_media.py`. Packaging creates the player ZIP, the matching VLC source archive and `BettererPlayer-Rust-SHA256SUMS.txt` under `dist/`. For offline packaging, pass both `-VlcArchive` and `-VlcSource`.
 
-The portable test extracts the ZIP to a path containing spaces and non-ASCII characters, sets an unrelated working directory and restricts the child process's search paths. It runs the shipping executable with `--check-runtime` and a local video. The player decodes a frame silently, checks where the core libraries and video output module were loaded from, and exits. It also runs the hidden window with both rendering paths, checks an incomplete extraction, loads an explicit replacement runtime and tests a missing plugin index. The test removes its own extraction folder on exit. It leaves the host installation and player profile untouched.
+The portable test launches the standalone EXE from a directory containing spaces and non-ASCII characters, sets an unrelated working directory and restricts the child process's search paths. It starts two processes with an empty engine cache. Both must decode a frame silently and check the paths of the loaded core libraries and video output module.
+
+The test opens a hidden window with both rendering paths, checks that warm launches leave valid engine files untouched and verifies recovery of a missing plugin index and a corrupted DLL. It tests `--vlc-dir`, compares the EXE with the one in the ZIP and checks the packaged documentation. Use `-Program` and `-Zip` to validate downloaded release files. The temporary folders are removed on exit. The host installation and player profile stay untouched.

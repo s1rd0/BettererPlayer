@@ -1,11 +1,5 @@
 [
   {
-    "name": "title-logo",
-    "id": "247:450",
-    "width": 24,
-    "height": 24
-  },
-  {
     "name": "menu",
     "id": "247:454",
     "width": 28,
@@ -58,18 +52,6 @@
     "id": "45:12",
     "width": 24,
     "height": 24
-  },
-  {
-    "name": "play",
-    "id": "848:1711",
-    "width": 54,
-    "height": 28
-  },
-  {
-    "name": "pause",
-    "id": "848:1713",
-    "width": 54,
-    "height": 28
   },
   {
     "name": "stop",
@@ -184,17 +166,5 @@
     "id": "463:560",
     "width": 24,
     "height": 24
-  },
-  {
-    "name": "volume0",
-    "id": "244:185",
-    "width": 88,
-    "height": 28
-  },
-  {
-    "name": "volume10",
-    "id": "244:190",
-    "width": 88,
-    "height": 28
   }
 ]

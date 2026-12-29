@@ -38,8 +38,11 @@ try {
     $readme=@"
 Betterer Player $version for Windows x64
 
-Extract the entire ZIP and run BettererPlayer-Rust.exe. Leave the runtime
-folder beside it. The player includes libVLC $($runtime.version) and works offline.
+Run BettererPlayer-Rust.exe on its own. It includes libVLC $($runtime.version).
+No VLC installation or internet connection is required. The first launch
+saves the engine in %LOCALAPPDATA%\BettererPlayer\engines (about 90 MiB).
+Later launches reuse these files and repair any missing or damaged files.
+Use --vlc-dir "C:\path\to\runtime" to select another compatible engine.
 
 Drop a file on the window or press Ctrl+O. Use Ctrl+L for the queue,
 Ctrl+P for Preferences, Ctrl+G for ShockGlass or F1 for all shortcuts.
@@ -52,8 +55,8 @@ https://github.com/s1rd0/BettererPlayer/tree/rust
 VideoLAN source for the bundled playback libraries and plugins
 https://download.videolan.org/pub/videolan/vlc/$($runtime.version)/$sourceName
 
-See LICENSE, ATTRIBUTION.md, licenses and runtime/COPYING.txt for credits
-and license texts. This independent project is unaffiliated with VideoLAN.
+See LICENSE, ATTRIBUTION.md and the licenses directory for credits and
+license texts. This independent project is unaffiliated with VideoLAN.
 "@
     $zipName='BettererPlayer-Rust-Windows-x64.zip'
     $zipPath=Join-Path $root "dist/$zipName"
@@ -65,11 +68,12 @@ and license texts. This independent project is unaffiliated with VideoLAN.
         try {
             $inputFiles=@($exe) + @(Get-Item -LiteralPath 'LICENSE','ATTRIBUTION.md') +
                 @(Get-Item -LiteralPath 'licenses/gpui-APACHE.txt','licenses/libvlc-LGPL.txt','licenses/OFL-Inter.txt','licenses/tweak-ui-MIT.txt','licenses/rust-dependencies.txt') +
-                @(Get-ChildItem -LiteralPath 'dist/runtime' -File -Recurse)
+                @(Get-Item -LiteralPath 'dist/runtime/COPYING.txt','dist/runtime/AUTHORS.txt','dist/runtime/README.txt','dist/runtime/THANKS.txt')
             foreach ($item in $inputFiles) {
                 if ($item.LinkType) { throw "Unexpected link at $($item.Name)" }
                 $base=if ($item.FullName.StartsWith($dist+'\')) { $dist } else { $root }
                 $path=[IO.Path]::GetRelativePath($base,$item.FullName).Replace('\','/')
+                if ($path.StartsWith('runtime/')) { $path='licenses/videolan/'+$item.Name }
                 $null=[IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip,$item.FullName,$prefix+$path,[IO.Compression.CompressionLevel]::Optimal)
             }
             $copyright=Join-Path (rustc.exe --print sysroot) 'share/doc/rust/COPYRIGHT-library.html'

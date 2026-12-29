@@ -1,6 +1,6 @@
 [package]
 name = "betterer-player"
-version = "1.2.0-dev"
+version = "1.2.0-dev.2"
 edition = "2024"
 rust-version = "1.88"
 license = "GPL-3.0-only"
@@ -8,7 +8,16 @@ description = "Native Windows media player with libVLC and ShockGlass transition
 repository = "https://github.com/s1rd0/BettererPlayer"
 publish = false
 
+[features]
+standalone = ["dep:flate2", "dep:sha2"]
+
+[build-dependencies]
+flate2 = { version = "1.1.11", optional = true }
+sha2 = { version = "0.11", optional = true }
+
 [dependencies]
+flate2 = { version = "1.1.11", optional = true }
+sha2 = { version = "0.11", optional = true }
 anyhow = "1"
 fastrand = "2"
 png = "0.18"
@@ -25,6 +34,7 @@ features = [
     "Win32_Graphics_Dxgi_Common",
     "Win32_Graphics_Gdi",
     "Win32_System_Com",
+    "Win32_UI_Shell",
     "Win32_UI_WindowsAndMessaging",
 ]
 
@@ -55,6 +65,9 @@ opt-level = 3
 lto = "thin"
 codegen-units = 1
 strip = "symbols"
+
+[profile.release.build-override]
+opt-level = 2
 
 [profile.dev]
 debug = 1

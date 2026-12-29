@@ -12,6 +12,8 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $priorWarp = $env:BP_WARP
 $priorFFmpeg = $env:FFMPEG_EXE
+$priorCache = $env:BETTERER_TEST_CACHE
+$cache = $null
 Push-Location -LiteralPath $root
 try {
     & ./build.ps1 -Toolchain $Toolchain -VlcArchive $VlcArchive
@@ -39,6 +41,10 @@ try {
         $env:BP_WARP = $null
         $modes += '--window-test --warp'
     }
+    $build = Get-Item -LiteralPath 'build'
+    if ($build.LinkType) { throw 'Expected a local build directory' }
+    $cache = New-Item -ItemType Directory -Path (Join-Path $build.FullName ('check-'+[guid]::NewGuid().ToString('N')))
+    $env:BETTERER_TEST_CACHE = $cache.FullName
     foreach ($mode in $modes) {
         $process = Start-Process -FilePath $program -WindowStyle Hidden -ArgumentList "$mode `"$sample`"" -PassThru
         try {
@@ -81,5 +87,12 @@ try {
 } finally {
     $env:BP_WARP = $priorWarp
     $env:FFMPEG_EXE = $priorFFmpeg
+    $env:BETTERER_TEST_CACHE = $priorCache
     Pop-Location
+    if ($cache) {
+        $path = (Resolve-Path -LiteralPath $cache.FullName).Path
+        if ([IO.Path]::GetDirectoryName($path) -ne $build.FullName -or [IO.Path]::GetFileName($path) -notmatch '^check-[0-9a-f]{32}$' -or
+            (Get-Item -LiteralPath $path).LinkType) { throw 'Unexpected engine test path' }
+        Remove-Item -LiteralPath $path -Recurse
+    }
 }

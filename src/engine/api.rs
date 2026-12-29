@@ -236,12 +236,7 @@ bindings! {
     media_player_set_equalizer(Handle,Handle)->i32;
 }
 impl Api {
-    pub fn load(directory: Option<&Path>) -> Result<Self> {
-        let dir = if let Some(path) = directory {
-            std::path::absolute(path)?
-        } else {
-            std::env::current_exe()?.with_file_name("runtime")
-        };
+    pub fn load(dir: &Path) -> Result<Self> {
         let dll = dir.join("libvlc.dll");
         let core = dir.join("libvlccore.dll");
         let plugins = dir.join("plugins");
@@ -252,14 +247,14 @@ impl Api {
             bail!(
                 "{}",
                 tr(
-                    "The playback runtime is missing. Extract the entire ZIP, including the runtime folder."
+                    "The selected engine is incomplete. Use the standalone EXE or check the --vlc-dir folder."
                 )
             )
         }
         ensure!(
             core.as_os_str().encode_wide().count() < 260,
             "{}",
-            tr("Extract the player to a shorter folder path.")
+            tr("The playback engine path is too long. Use --vlc-dir with a shorter path.")
         );
         let indexed = dir.join("runtime.json").is_file()
             && plugins
@@ -273,7 +268,7 @@ impl Api {
                 ptr::null_mut(),
                 LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32,
             );
-            let error = tr("Cannot load the x64 playback runtime. Extract the entire ZIP again.");
+            let error = tr("Cannot load the x64 playback engine.");
             ensure!(!h.is_null(), "{error} {}", std::io::Error::last_os_error());
             let module = Module(h);
             let loaded = GetModuleHandleW(w!("libvlccore.dll"));

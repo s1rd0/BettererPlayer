@@ -11,60 +11,7 @@ fn idle(g: &G, b: Rect) {
         1.,
         1.,
     );
-    let side = (b.w * 0.38).min(b.h * 0.415);
-    let unit = side / 17.;
-    let (white, gray, black, blush) = (0xffffff, 0xe0e0e0, 0x060606, 0xffd5e0);
-    let snap = |v: f32| (v * g.dpi).round() / g.dpi;
-    let x = |i: i32| snap(b.cx() - side * 0.5 + i as f32 * unit);
-    let y = |j: i32| snap(base - side + j as f32 * unit);
-    // Hand-aligned blocks preserve the pixel art at fractional DPI.
-    for (i, j, w, h, c) in [
-        (1, 2, 12, 4, gray),
-        (2, 6, 10, 2, gray),
-        (3, 8, 8, 1, gray),
-        (1, 0, 1, 1, white),
-        (1, 1, 1, 1, gray),
-        (2, 1, 1, 1, white),
-        (3, 2, 6, 1, white),
-        (12, 0, 1, 1, white),
-        (12, 1, 1, 1, gray),
-        (11, 1, 1, 1, white),
-        (10, 2, 1, 1, white),
-        (0, 4, 2, 1, black),
-        (0, 6, 2, 1, black),
-        (12, 4, 2, 1, black),
-        (12, 6, 2, 1, black),
-        (3, 4, 1, 1, black),
-        (8, 4, 1, 1, black),
-        (2, 5, 2, 1, blush),
-        (8, 5, 2, 1, blush),
-        (5, 6, 1, 1, black),
-        (4, 7, 1, 1, black),
-        (6, 7, 1, 1, black),
-        (4, 9, 6, 8, gray),
-        (9, 9, 1, 2, white),
-        (10, 11, 1, 6, gray),
-        (11, 12, 1, 5, gray),
-        (12, 13, 2, 3, gray),
-        (12, 16, 1, 1, gray),
-        (4, 12, 1, 5, white),
-        (3, 16, 1, 1, white),
-        (7, 12, 1, 5, white),
-        (6, 16, 1, 1, white),
-        (9, 15, 1, 2, white),
-        (10, 14, 1, 1, white),
-        (14, 9, 1, 1, white),
-        (15, 10, 1, 1, white),
-        (16, 11, 1, 2, white),
-        (14, 13, 2, 1, white),
-    ] {
-        g.raw(
-            rect(x(i), y(j), x(i + w) - x(i), y(j + h) - y(j)),
-            c,
-            0.,
-            1.,
-        )
-    }
+    g.mascot(b.cx(), base, (b.w * 0.46).min(b.h * 0.45));
 }
 
 impl App {
@@ -223,7 +170,7 @@ impl App {
     fn top_bar(&mut self, g: &G, b: Rect) {
         let y = b.y + 6.;
         g.fill(b, 0x1b1b1b, 0., 1.);
-        g.icon("title-logo", rect(13., y, 24., 28.), 1., 1., 0);
+        g.brand(rect(13., y, 24., 28.), 24.);
         self.hit(A::Show(Panel::About, 0), rect(8., y, 33., 28.), "About");
         self.icon(
             g,
@@ -336,30 +283,35 @@ impl App {
         } else {
             b
         };
-        if k == 0. && g.accent == 0xd37918 && !g.light {
-            g.icon(if playing { "pause" } else { "play" }, b, 1., 1., 0);
-        } else {
-            g.fill(
-                b,
-                blend(
-                    if playing { 0x6a6a6a } else { g.accent },
-                    0xffffff,
-                    k * 0.14,
-                ),
-                6.,
-                1.,
-            );
-            let (x, y) = (b.cx(), b.cy());
-            if playing {
-                for offset in [-5., 2.] {
-                    g.raw(rect(x + offset, y - 6., 3., 12.), 0x151515, 1., 1.)
-                }
-            } else {
-                g.polygon(&[(x - 4., y - 7.), (x + 6., y), (x - 4., y + 7.)], 0x121212)
-            }
-        }
+        Self::transport(g, b, playing, k);
         if self.prefs.on(P::Sheen) && k > 0. && self.glass() {
-            g.gradient(b, 0xfff9ea, 0xfff9ea, 6., 0.16 * k, 0.)
+            g.gradient(b, 0xf3ffff, 0xe9f1ff, 8., 0.16 * k, 0.)
+        }
+    }
+    pub(super) fn transport(g: &G, b: Rect, playing: bool, hover: f32) {
+        let radius = b.h * 0.33;
+        let size = b.h * 0.235;
+        let (x, y) = (b.cx(), b.cy());
+        g.fill(b, blend(g.accent, 0xffffff, hover * 0.18), radius, 1.);
+        let ink = 0x111931;
+        if playing {
+            for dx in [-0.82, 0.31] {
+                g.fill(
+                    rect(x + size * dx, y - size, size * 0.51, size * 2.),
+                    ink,
+                    size * 0.23,
+                    1.,
+                );
+            }
+        } else {
+            g.polygon(
+                &[
+                    (x - size * 0.62, y - size * 1.11),
+                    (x + size * 1.13, y),
+                    (x - size * 0.62, y + size * 1.11),
+                ],
+                ink,
+            );
         }
     }
     fn timeline(&mut self, g: &G, b: Rect) {
@@ -416,26 +368,24 @@ impl App {
         } else {
             self.prefs[P::Volume]
         };
-        let fraction = v as f32 / if self.prefs.on(P::Boost) { 200. } else { 100. };
-        g.icon("volume0", b, 1., 1., 0);
-        let x = b.x + 2.;
-        let w = 85. * fraction;
-        let h = 4. + fraction * 8.;
-        let y = b.cy();
-        let c = if fraction < 0.4 {
-            blend(0x8fb20c, 0xbed00a, fraction / 0.4)
-        } else if fraction < 0.75 {
-            blend(0xbed00a, 0xe3a822, (fraction - 0.4) / 0.35)
-        } else {
-            blend(0xe3a822, 0xe04d2c, (fraction - 0.75) * 4.)
-        };
+        let max = if self.prefs.on(P::Boost) { 200. } else { 100. };
+        let fraction = (v as f32 / max).clamp(0., 1.);
+        let rail = b.center(b.w - 4., 4.);
+        g.fill(rail, 0x41444a, 2., 1.);
+        let x = rail.x + fraction * rail.w;
+        let active = if v > 100 { 0xf39ca6 } else { g.accent };
         if v > 0 {
-            g.polygon(
-                &[(x, y - 4.), (x + w, y - h), (x + w, y + h), (x, y + 4.)],
-                c,
-            )
+            g.fill(rect(rail.x, rail.y, x - rail.x, rail.h), active, 2., 1.);
         }
-        if self.hot == A::Volume || self.pressed.key == A::Volume {
+        let hot = self.hot == A::Volume || self.pressed.key == A::Volume;
+        g.dot(
+            x,
+            b.cy(),
+            if hot { 6. } else { 4.5 },
+            if v > 0 { active } else { 0xb3b3b3 },
+            1.,
+        );
+        if hot {
             let tip = b.center(91., 34.).offset(0., -46.);
             g.shadow(tip, 6., 1.);
             g.fill(tip, 0x111111, 6., 1.);

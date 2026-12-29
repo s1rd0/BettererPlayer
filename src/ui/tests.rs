@@ -98,6 +98,14 @@ fn native_views() -> Result<()> {
     let _com = engine::Apartment::new();
     let (mut app, mut g) = make(std::env::var_os("BP_WARP").is_some())?;
     snap(&mut app, &mut g, "player")?;
+    let theme = app.prefs[P::Theme];
+    app.prefs.set(P::Theme, 1);
+    g.resize(1100, 650, 1.25)?;
+    snap(&mut app, &mut g, "player-light")?;
+    app.prefs.set(P::Theme, theme);
+    g.resize(1280, 720, 1.)?;
+    // Use a neutral example folder in welcome screenshots on every host.
+    app.prefs.directories.push(r"C:\Videos".into());
     for (p, t, name) in [
         (Panel::Menu, 0, "menu"),
         (Panel::Prefs, 0, "preferences"),
@@ -105,6 +113,7 @@ fn native_views() -> Result<()> {
         (Panel::Tracks, 2, "tracks"),
         (Panel::Quick, 0, "quick"),
         (Panel::Help, 0, "help"),
+        (Panel::About, 0, "about"),
         (Panel::Onboard, 0, "welcome"),
         (Panel::Onboard, 1, "welcome2"),
     ] {
@@ -113,6 +122,7 @@ fn native_views() -> Result<()> {
         snap(&mut app, &mut g, name)?;
         app.system_motion = false;
     }
+    app.prefs.directories.clear();
     app.hide(true);
     app.browse(Purpose::Media, Rect::default());
     until(&mut app, &mut g, |a, _| !a.browser.pending)?;
@@ -205,6 +215,11 @@ fn pointer_and_keyboard() -> Result<()> {
     let _com = engine::Apartment::new();
     let (mut app, mut g) = make(false)?;
     app.render(&mut g)?;
+    click(&mut app, &mut g, A::Show(Panel::About, 0), false)?;
+    assert_eq!(app.panel.panel, Panel::About);
+    app.key(&g, VK_ESCAPE, Modifiers::default(), false, 0);
+    app.render(&mut g)?;
+    assert_eq!(app.panel.panel, Panel::None);
     let menu = A::Show(Panel::Menu, 0);
     click(&mut app, &mut g, menu, false)?;
     click(&mut app, &mut g, A::Browse(Purpose::Media), false)?;

@@ -6,9 +6,11 @@ use crate::{engine::Frame, settings::write_atomic};
 use anyhow::{Context, Result, ensure};
 use gpu::{FORMAT, Gpu};
 pub use lens::{Lens, Motion};
-use std::{collections::HashMap, io::Cursor, path::Path, sync::Arc};
+use std::{cell::OnceCell, collections::HashMap, io::Cursor, path::Path, sync::Arc};
 use text::Fonts;
 use windows::Win32::Graphics::Direct2D::{Common::*, *};
+use windows::Win32::UI::Shell::SHCreateMemStream;
+use windows::core::Interface;
 use windows_numerics::{Matrix3x2, Vector2};
 
 #[repr(C)]
@@ -120,6 +122,7 @@ pub struct Renderer {
     brush: ID2D1SolidColorBrush,
     fonts: Fonts,
     icons: HashMap<&'static str, Bitmap>,
+    mascot: OnceCell<Option<(ID2D1DeviceContext5, ID2D1SvgDocument)>>,
     pub dpi: f32,
     pub light: bool,
     pub contrast: bool,
@@ -137,8 +140,9 @@ impl Renderer {
             brush,
             fonts,
             icons: HashMap::new(),
+            mascot: OnceCell::new(),
             dpi: 1.,
-            accent: 0xd37918,
+            accent: crate::settings::ACCENTS[0],
             light: false,
             contrast: false,
             video: None,
@@ -493,6 +497,70 @@ impl Renderer {
         }
         self.unclip();
     }
+    // Only the empty player needs this illustration. Retain the document
+    // on its original device and let Direct2D scale the curves at each DPI.
+    pub fn mascot(&self, center: f32, floor: f32, height: f32) {
+        const W: f32 = 352.;
+        const H: f32 = 376.;
+        let vector = self.mascot.get_or_init(|| unsafe {
+            let context: ID2D1DeviceContext5 = self.dc().cast().ok()?;
+            let stream = SHCreateMemStream(Some(include_bytes!("../../assets/brand/mascot.svg")))?;
+            let doc = context
+                .CreateSvgDocument(
+                    &stream,
+                    D2D_SIZE_F {
+                        width: W,
+                        height: H,
+                    },
+                )
+                .ok()?;
+            Some((context, doc))
+        });
+        let Some((context, doc)) = vector else {
+            // Older Direct2D devices can still show the Windows icon.
+            self.brand(
+                rect(center - height * 0.5, floor - height, height, height),
+                height,
+            );
+            return;
+        };
+        let scale = height / H;
+        unsafe {
+            let mut original = Matrix3x2::default();
+            context.GetTransform(&mut original);
+            context.SetTransform(&Matrix3x2 {
+                M11: scale * self.dpi,
+                M22: scale * self.dpi,
+                // Align the paws to the floor, with space to the right for the tail.
+                M31: (center - 162. * scale) * self.dpi,
+                M32: (floor - 366. * scale) * self.dpi,
+                ..Default::default()
+            });
+            context.DrawSvgDocument(doc);
+            context.SetTransform(&original);
+        }
+    }
+
+    pub fn brand(&self, b: Rect, side: f32) {
+        let px = (side * self.dpi).round() as u32;
+        let key = match px {
+            0..=16 => "brand-16",
+            17..=20 => "brand-20",
+            21..=24 => "brand-24",
+            25..=32 => "brand-32",
+            33..=40 => "brand-40",
+            41..=48 => "brand-48",
+            49..=64 => "brand-64",
+            65..=96 => "brand-96",
+            97..=128 => "brand-128",
+            _ => "brand-256",
+        };
+        let mut dest = b.center(px as f32 / self.dpi, px as f32 / self.dpi);
+        dest.x = (dest.x * self.dpi).round() / self.dpi;
+        dest.y = (dest.y * self.dpi).round() / self.dpi;
+        self.image(&self.icons[key], dest, 1.);
+    }
+
     pub fn icon(&self, key: &str, b: Rect, alpha: f32, zoom: f32, tint: u32) {
         let Some(img) = self.icons.get(key) else {
             return;
@@ -502,11 +570,7 @@ impl Renderer {
             let mut dest = b.center(size.width as f32 * zoom, size.height as f32 * zoom);
             dest.x = (dest.x * self.dpi).round() / self.dpi;
             dest.y = (dest.y * self.dpi).round() / self.dpi;
-            if tint != 0
-                || self.light
-                    && !matches!(key, "play" | "pause" | "title-logo" | "idle-logo")
-                    && !key.starts_with("volume")
-            {
+            if tint != 0 || self.light {
                 self.dc().SetAntialiasMode(D2D1_ANTIALIAS_MODE_ALIASED);
                 self.dc().FillOpacityMask(
                     img,
@@ -625,7 +689,7 @@ mod tests {
         assert!(images.windows(2).all(|p| p[0] != p[1]));
         let i = (160 * 720 + 200) * 4;
         assert_eq!(&images[0][i..i + 3], &[16, 16, 16]);
-        assert_eq!(&images[3][i..i + 3], &[24, 121, 211]);
+        assert_eq!(&images[3][i..i + 3], &g.accent.to_le_bytes()[..3]);
         Ok(())
     }
 }

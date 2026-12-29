@@ -81,9 +81,7 @@ pub fn lookup(text: &str) -> &str {
         "Cancel" => "Anuluj",
         "Cancel conversion" => "Przerwij konwersję",
         "Cancel the conversion and close the player?" => "Przerwać konwersję i zamknąć program?",
-        "Cannot load the x64 playback runtime. Extract the entire ZIP again." => {
-            "Nie można wczytać silnika odtwarzania x64. Wypakuj ponownie całe archiwum ZIP."
-        }
+        "Cannot load the x64 playback engine." => "Nie można wczytać silnika odtwarzania x64.",
         "Cannot start libVLC. " => "Nie można uruchomić libVLC. ",
         "Capture device" => "Urządzenie przechwytujące",
         "Capture device…" => "Urządzenie przechwytujące…",
@@ -214,8 +212,8 @@ pub fn lookup(text: &str) -> &str {
         "Esc cancels. Delete clears the shortcut." => "Esc anuluje zmianę. Delete usuwa skrót.",
         "Expand library" => "Rozwiń bibliotekę",
         "External subtitles" => "Napisy zewnętrzne",
-        "Extract the player to a shorter folder path." => {
-            "Wypakuj odtwarzacz do folderu o krótszej ścieżce."
+        "The playback engine path is too long. Use --vlc-dir with a shorter path." => {
+            "Ścieżka silnika jest za długa. Wskaż krótszą przez --vlc-dir."
         }
         "Fade" => "Przenikanie",
         "Faster" => "Szybciej",
@@ -388,8 +386,8 @@ pub fn lookup(text: &str) -> &str {
         "Play files when opened" => "Odtwarzaj po otwarciu pliku",
         "Play on open" => "Start po otwarciu",
         "Play or pause" => "Odtwarzanie i pauza",
-        "Play videos and music with the built-in VLC engine." => {
-            "Odtwarzaj filmy i muzykę za pomocą silnika VLC."
+        "Drop a video or song onto the window to play it." => {
+            "Przeciągnij film lub utwór do okna, aby go odtworzyć."
         }
         "Playback" => "Odtwarzanie",
         "Playback controls" => "Sterowanie odtwarzaniem",
@@ -549,8 +547,8 @@ pub fn lookup(text: &str) -> &str {
         "The new buffer size applies the next time you open a file." => {
             "Nowy rozmiar bufora obowiązuje przy następnym otwarciu."
         }
-        "The playback runtime is missing. Extract the entire ZIP, including the runtime folder." => {
-            "Brakuje silnika odtwarzania. Wypakuj całe archiwum ZIP wraz z folderem runtime."
+        "The selected engine is incomplete. Use the standalone EXE or check the --vlc-dir folder." => {
+            "Wybrany silnik jest niekompletny. Użyj samodzielnego pliku EXE lub sprawdź folder wskazany przez --vlc-dir."
         }
         "The player could not continue.\n" => "Nie można kontynuować pracy odtwarzacza.\n",
         "The player could not start.\n\n" => "Nie udało się uruchomić programu.\n\n",
@@ -643,6 +641,13 @@ pub fn lookup(text: &str) -> &str {
         "This folder is empty." => "Ten folder jest pusty.",
         "No matches found." => "Brak wyników.",
         "Title" => "Tytuł",
+        "Cannot locate the user profile." => "Nie można odnaleźć profilu użytkownika.",
+        "This copy of Betterer Player is damaged. Download the EXE again." => {
+            "Ta kopia Betterer Player jest uszkodzona. Pobierz plik EXE ponownie."
+        }
+        "Could not prepare the built-in player. Check free space and write access to Local AppData." => {
+            "Nie można przygotować silnika odtwarzania. Sprawdź wolne miejsce i dostęp do zapisu w folderze %LOCALAPPDATA%."
+        }
         _ => text,
     }
 }

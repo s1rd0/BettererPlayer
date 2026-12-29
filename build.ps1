@@ -34,8 +34,9 @@ try {
             throw "Missing $tool. Install Rust (x86_64-pc-windows-msvc), the MSVC linker and Windows SDK, then open an x64 Developer PowerShell."
         }
     }
+    & ./tools/runtime.ps1 -Destination dist -Archive $VlcArchive -Refresh:$RefreshRuntime
     $profile = if ($DebugBuild) { 'debug' } else { 'release' }
-    $flags = @('build','--locked','--target-dir','target')
+    $flags = @('build','--locked','--features','standalone','--target-dir','target')
     if (!$DebugBuild) { $flags += '--release' }
     # Rust panic locations can include absolute registry and profile paths.
     # Remap them in portable builds while retaining the caller's other flags.
@@ -52,7 +53,6 @@ try {
         & cargo.exe @flags
         if ($LASTEXITCODE) { throw 'Rust build failed' }
     } finally { $env:CARGO_ENCODED_RUSTFLAGS = $previous }
-    & ./tools/runtime.ps1 -Destination dist -Archive $VlcArchive -Refresh:$RefreshRuntime
     Copy-Item -LiteralPath "target/$profile/betterer-player.exe" -Destination 'dist/BettererPlayer-Rust.exe'
     Write-Host "Built dist/BettererPlayer-Rust.exe ($profile, x64)"
 } finally {

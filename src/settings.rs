@@ -29,8 +29,9 @@ pub fn tr(text: &str) -> &str {
     }
 }
 
-pub const ACCENTS: [u32; 9] = [
-    0xd37918, 0xeb513a, 0xe7b327, 0x2cab54, 0x1ba6bf, 0x4284f4, 0x9751e9, 0xec5099, 0xc0c0c0,
+pub const ACCENTS: [u32; 10] = [
+    0x49dac6, 0xeb513a, 0xe7b327, 0x2cab54, 0x1ba6bf, 0x4284f4, 0x9751e9, 0xec5099, 0xc0c0c0,
+    0xd37918,
 ];
 pub const COLORS: [i32; 5] = [0xffffff, 0xffff80, 0x80eaff, 0xb4ffb4, 0xffccb0];
 pub const LANGUAGES: [&str; 5] = [
@@ -71,7 +72,7 @@ preferences! {
     GlassPower => ("glassPower", 100, 10, 160),
     MotionTime => ("motionTime", 100, 40, 200),
     Sheen => ("sheen", 1, 0, 1),
-    Accent => ("accent", 0, 0, 8),
+    Accent => ("accent", 0, 0, 9),
     Theme => ("theme", 0, 0, 2),
     Profile => ("profile", 0, 0, 3),
     Rotate => ("rotate", 0, 0, 3),

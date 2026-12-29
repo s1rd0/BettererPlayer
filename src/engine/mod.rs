@@ -328,7 +328,9 @@ impl Instance {
             (api.set_user_agent)(
                 raw,
                 c"Betterer Player".as_ptr(),
-                c"BettererPlayer/1.2.0-dev".as_ptr(),
+                concat!("BettererPlayer/", env!("CARGO_PKG_VERSION"), "\0")
+                    .as_ptr()
+                    .cast(),
             );
             (api.dialog_set_callbacks)(raw, &DIALOGS, ptr::from_ref(&*context).cast_mut().cast());
         }
@@ -382,6 +384,7 @@ struct Shared {
 }
 pub struct Engine {
     base: Arc<Instance>,
+    directory: std::path::PathBuf,
     worker: Option<thread::JoinHandle<()>>,
     tx: mpsc::Sender<Request>,
     shared: Arc<Shared>,
@@ -394,7 +397,8 @@ pub struct Engine {
 }
 impl Engine {
     pub fn new(dir: Option<&Path>, silent: bool, hwnd: usize) -> Result<Self> {
-        let api = Arc::new(Api::load(dir)?);
+        let directory = crate::runtime::resolve(dir, silent)?;
+        let api = Arc::new(Api::load(&directory)?);
         let options = Instance::options(&Settings::default(), api.indexed, silent);
         let base = Instance::create(api.clone(), options, silent)?;
         let presets = base.presets();
@@ -412,6 +416,7 @@ impl Engine {
         })?;
         Ok(Self {
             base,
+            directory,
             worker: Some(worker),
             tx,
             shared,
@@ -611,9 +616,8 @@ pub fn check(dir: Option<&Path>, path: &Path) -> Result<()> {
                 frame.width > 0 && frame.height > 0 && !frame.bytes().is_empty(),
                 "Invalid video frame"
             );
-            let plugin = dir
-                .map(Path::to_path_buf)
-                .unwrap_or(std::env::current_exe()?.with_file_name("runtime"))
+            let plugin = engine
+                .directory
                 .join("plugins/video_output/libvmem_plugin.dll");
             api::check_output_module(&plugin)?;
             return Ok(());
