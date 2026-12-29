@@ -1018,6 +1018,8 @@ pub fn run(
             .map_err(|_| anyhow::anyhow!("Playback initialization failed"))??;
         Ok((engine, graphics?))
     })?;
+    let mut engine = engine;
+    engine.gpu_available = !graphics.software();
     let mut app = App::new(prefs, locations(), engine, test);
     let mut g = Some(graphics);
     system_preferences(&mut app);
@@ -1049,7 +1051,9 @@ pub fn run(
             drop(g.take());
             let mut fallback = Renderer::new(Some(handle), true)?;
             host.resize(&mut app, &mut fallback)?;
-            if let Some(frame) = frame {
+            if let Some(frame) = frame
+                && frame.surface.is_none()
+            {
                 fallback.upload(frame)?
             }
             g = Some(fallback);

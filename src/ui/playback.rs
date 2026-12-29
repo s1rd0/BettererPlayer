@@ -93,6 +93,16 @@ impl App {
         }
         self.change();
     }
+    pub(super) fn retry_video(&mut self) {
+        self.engine.gpu_available = false;
+        if let Some(index) = self.queue.index {
+            self.play_at(
+                index,
+                Some((self.display_time, self.state.status == Status::Paused)),
+            );
+            self.notify(tr("Switched to compatibility mode."));
+        }
+    }
     pub(super) fn reload(&mut self) {
         if let Some(index) = self.queue.index
             && self.active()
@@ -157,7 +167,10 @@ impl App {
             return;
         }
         if k == Kind::Sub {
-            let restart = self.prefs.on(P::HwDecode) && !self.prefs.on(P::SubEnabled) && id >= 0;
+            let restart = !self.engine.output.direct()
+                && self.prefs.on(P::HwDecode)
+                && !self.prefs.on(P::SubEnabled)
+                && id >= 0;
             self.prefs.set(P::SubEnabled, i32::from(id >= 0));
             self.state.selected[0] = id;
             if restart {
@@ -213,7 +226,7 @@ impl App {
         }
         if k == Kind::Sub && !self.prefs.on(P::SubEnabled) {
             self.prefs.set(P::SubEnabled, 1);
-            if self.prefs.on(P::HwDecode) {
+            if self.prefs.on(P::HwDecode) && !self.engine.output.direct() {
                 self.reload();
                 return;
             }
@@ -521,6 +534,9 @@ impl App {
             self.panel = Popup::default();
             self.dirty = true;
         }
+        if self.engine.output.failed() && self.engine.output.direct() && self.engine.gpu_available {
+            self.retry_video();
+        }
         if self.now >= self.last_poll + 16. || self.dirty {
             self.sync_playback();
             self.last_poll = self.now;
@@ -530,7 +546,14 @@ impl App {
             self.reset_frame = false
         }
         if let Some(f) = self.engine.output.consume() {
-            g.upload(f)?;
+            let direct = f.surface.is_some();
+            if let Err(e) = g.upload(f) {
+                if !direct {
+                    return Err(e);
+                }
+                self.retry_video();
+                g.reset_video();
+            }
             self.dirty = true;
         }
         if let Some((devices, current)) = self.engine.devices() {

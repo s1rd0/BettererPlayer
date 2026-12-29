@@ -1,4 +1,4 @@
-//! libVLC vmem output. The display callback publishes the newest frame only.
+//! Newest-frame mailbox for the GPU and compatibility video outputs.
 //! The renderer never needs to hold a mutex while uploading a texture.
 use super::api::Handle;
 use std::{
@@ -19,6 +19,7 @@ pub struct Frame {
     pub pitch: u32,
     offset: usize,
     storage: Vec<u8>,
+    pub surface: Option<super::d3d::Surface>,
 }
 impl Frame {
     fn new(width: u32, height: u32) -> Option<Self> {
@@ -42,7 +43,18 @@ impl Frame {
             pitch,
             offset,
             storage,
+            surface: None,
         })
+    }
+    pub(super) fn shared(width: u32, height: u32, surface: super::d3d::Surface) -> Self {
+        Self {
+            width,
+            height,
+            pitch: 0,
+            offset: 0,
+            storage: vec![],
+            surface: Some(surface),
+        }
     }
     pub fn bytes(&self) -> &[u8] {
         &self.storage[self.offset..self.offset + (self.pitch * self.height) as usize]
@@ -51,6 +63,8 @@ impl Frame {
 #[derive(Default)]
 pub struct Output {
     pub first: OnceLock<Instant>,
+    pub failed: std::sync::atomic::AtomicBool,
+    pub direct: std::sync::atomic::AtomicBool,
     pub count: AtomicU64,
     pub window: AtomicUsize,
     pub thumbnail: Option<u32>,
@@ -60,7 +74,7 @@ impl Output {
     pub fn consume(&self) -> Option<Arc<Frame>> {
         self.latest.lock().unwrap_or_else(|e| e.into_inner()).take()
     }
-    fn publish(&self, frame: Arc<Frame>) {
+    pub(super) fn publish(&self, frame: Arc<Frame>) {
         self.first.get_or_init(Instant::now);
         let wake = self
             .latest
@@ -75,6 +89,12 @@ impl Output {
                 PostMessageW(hwnd as _, FRAME_READY, 0, 0);
             }
         }
+    }
+    pub fn direct(&self) -> bool {
+        self.direct.load(Ordering::Acquire)
+    }
+    pub fn failed(&self) -> bool {
+        self.failed.load(Ordering::Acquire)
     }
     pub fn produced(&self) -> u64 {
         self.count.load(Ordering::Acquire)

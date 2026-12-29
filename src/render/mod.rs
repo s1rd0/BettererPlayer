@@ -215,6 +215,12 @@ impl Renderer {
     }
     pub fn snapshot(&self, path: &Path, replace: bool) -> Result<()> {
         let f = self.frame.as_ref().context("No video frame")?;
+        if f.surface.is_some() {
+            let bytes = self
+                .gpu
+                .read_video(self.video.as_ref().context("No video texture")?)?;
+            return encode(path, &bytes, f.width, f.height, f.width * 4, replace);
+        }
         encode(path, f.bytes(), f.width, f.height, f.pitch, replace)
     }
     fn dc(&self) -> &ID2D1DeviceContext {
@@ -272,10 +278,22 @@ impl Renderer {
         })
     }
     pub fn frame_bitmap(&self, f: &Frame) -> Result<Bitmap> {
+        ensure!(f.surface.is_none(), "Expected a memory frame");
         self.bitmap(f.width, f.height, f.pitch, f.bytes(), false)
     }
     pub fn upload(&mut self, f: Arc<Frame>) -> Result<()> {
-        if let Some(video) = &self.video
+        if f.surface.is_some() {
+            if self.video.is_none()
+                || !self.frame.as_ref().is_some_and(|p| {
+                    p.surface.is_some() && p.width == f.width && p.height == f.height
+                })
+            {
+                self.video = Some(self.gpu.video_target(f.width, f.height)?)
+            }
+            self.gpu
+                .copy_video(&f, self.video.as_ref().context("Video surface")?)?;
+        } else if let Some(video) = &self.video
+            && self.frame.as_ref().is_some_and(|p| p.surface.is_none())
             && let size = unsafe { video.GetPixelSize() }
             && size.width == f.width
             && size.height == f.height

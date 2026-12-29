@@ -1,5 +1,6 @@
 //! Playback commands run on one worker. libVLC objects never reach the UI.
 mod api;
+mod d3d;
 mod frames;
 mod jobs;
 mod session;
@@ -389,6 +390,7 @@ pub struct Engine {
     tx: mpsc::Sender<Request>,
     shared: Arc<Shared>,
     pub output: Arc<Output>,
+    pub gpu_available: bool,
     pub presets: Vec<Preset>,
     pub frequencies: [f32; 10],
     pub version: String,
@@ -421,6 +423,7 @@ impl Engine {
             tx,
             shared,
             output: Arc::default(),
+            gpu_available: false,
             presets,
             frequencies,
             hwnd,
@@ -456,11 +459,15 @@ impl Engine {
             }
         }
         self.advance(Status::Opening);
+        let mut settings = s.playback();
+        if !self.gpu_available {
+            settings.set(P::GpuVideo, 0);
+        }
         self.tx
             .send(Request::Open(
                 self.generation,
                 Box::new(source),
-                s.playback(),
+                settings,
                 self.output.clone(),
             ))
             .map_err(|_| anyhow::anyhow!("Playback thread unavailable"))

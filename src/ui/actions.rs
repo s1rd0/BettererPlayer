@@ -83,7 +83,11 @@ impl App {
             P::AlwaysTop => self.ops.push(WindowOp::Top(value != 0)),
             P::UiScale => self.ops.push(WindowOp::Redraw),
             P::SubEnabled => {
-                if value != 0 && self.prefs.on(P::HwDecode) && self.active() {
+                if value != 0
+                    && self.prefs.on(P::HwDecode)
+                    && !self.engine.output.direct()
+                    && self.active()
+                {
                     self.reload();
                 }
                 self.configure(p)
@@ -92,6 +96,7 @@ impl App {
             P::SubAuto
             | P::SubLang
             | P::AudioLang
+            | P::GpuVideo
             | P::HwDecode
             | P::DropLate
             | P::SubSize

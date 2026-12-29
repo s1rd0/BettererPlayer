@@ -208,6 +208,31 @@ impl Gpu {
                 .CreateBitmapFromDxgiSurface(&surface, Some(&props))?
         })
     }
+    pub fn video_target(&self, w: u32, h: u32) -> Result<ID2D1Bitmap1> {
+        let target = texture(
+            &self.device,
+            &D3D11_TEXTURE2D_DESC {
+                Width: w,
+                Height: h,
+                ..self.desc()
+            },
+        )?;
+        self.bitmap(&target, false)
+    }
+    pub fn copy_video(&self, frame: &crate::engine::Frame, bitmap: &ID2D1Bitmap1) -> Result<()> {
+        let target: ID3D11Texture2D = unsafe { bitmap.GetSurface()? }.cast()?;
+        frame
+            .surface
+            .as_ref()
+            .context("No shared video surface")?
+            .copy_to(&self.device, &self.ctx, &target)?;
+        Ok(())
+    }
+    pub fn read_video(&self, bitmap: &ID2D1Bitmap1) -> Result<Vec<u8>> {
+        let texture: ID3D11Texture2D = unsafe { bitmap.GetSurface()? }.cast()?;
+        let size = unsafe { bitmap.GetPixelSize() };
+        self.read_texture(&texture, size.width, size.height)
+    }
     fn layer(&self) -> Result<Surface> {
         let texture = texture(&self.device, &self.desc())?;
         let mut view = None;
@@ -399,19 +424,24 @@ impl Gpu {
     }
     #[cfg(test)]
     pub fn read(&self) -> Result<Vec<u8>> {
+        self.read_texture(&self.targets().screen, self.width, self.height)
+    }
+    fn read_texture(&self, source: &ID3D11Texture2D, w: u32, h: u32) -> Result<Vec<u8>> {
         let d = D3D11_TEXTURE2D_DESC {
+            Width: w,
+            Height: h,
             Usage: D3D11_USAGE_STAGING,
             BindFlags: 0,
             CPUAccessFlags: D3D11_CPU_ACCESS_READ.0 as u32,
             ..self.desc()
         };
         let copy = texture(&self.device, &d)?;
-        let mut pixels = vec![0; self.width as usize * self.height as usize * 4];
+        let mut pixels = vec![0; w as usize * h as usize * 4];
         unsafe {
-            self.ctx.CopyResource(&copy, &self.targets().screen);
+            self.ctx.CopyResource(&copy, source);
             let mut map = D3D11_MAPPED_SUBRESOURCE::default();
             self.ctx.Map(&copy, 0, D3D11_MAP_READ, 0, Some(&mut map))?;
-            for (y, row) in pixels.chunks_exact_mut(self.width as usize * 4).enumerate() {
+            for (y, row) in pixels.chunks_exact_mut(w as usize * 4).enumerate() {
                 let src = map.pData.cast::<u8>().add(y * map.RowPitch as usize);
                 std::ptr::copy_nonoverlapping(src, row.as_mut_ptr(), row.len());
             }

@@ -250,13 +250,14 @@ fn page(p: Page) -> &'static [(&'static str, Row)] {
         ],
         Page::Performance => &[
             ("Decoding and buffering", Heading),
+            ("Direct3D 11 video", Switch(P::GpuVideo)),
             (
-                "Use hardware decoding with subtitles off",
-                Switch(P::HwDecode),
+                "Keep supported local videos and subtitles on the GPU. Turn this off for compatibility mode.",
+                Note,
             ),
             (
-                "With subtitles on, the CPU decodes video and the GPU draws the interface.",
-                Note,
+                "Hardware decoding in compatibility mode without subtitles",
+                Switch(P::HwDecode),
             ),
             ("Skip late frames", Switch(P::DropLate)),
             ("Local file buffer", Slider(P::FileCache, " ms", 50)),

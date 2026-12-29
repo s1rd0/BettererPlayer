@@ -430,6 +430,10 @@ impl App {
 
 impl App {
     pub fn reset_graphics(&mut self) {
+        self.engine.gpu_available = false;
+        if self.engine.output.direct() {
+            self.retry_video();
+        }
         self.preview = None;
         self.cache.clear();
         self.thumbs.cancel();

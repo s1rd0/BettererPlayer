@@ -44,6 +44,37 @@ impl Media {
         unsafe { (self.owner.api.media_add_option)(self.raw, opt.as_ptr()) };
         Ok(())
     }
+    fn direct_video(&self, out: &Arc<Output>) -> Option<super::d3d::VideoOutput> {
+        let api = &self.owner.api;
+        if !api.indexed || !api.version().starts_with("3.0.24 ") {
+            return None;
+        }
+        // Parse on the playback worker. A slow or unknown source uses vmem.
+        unsafe {
+            if (api.media_parse_with_options)(self.raw, 0, 350) != 0 {
+                return None;
+            }
+            let until = Instant::now() + Duration::from_millis(400);
+            while (api.media_get_parsed_status)(self.raw) == 0 {
+                if Instant::now() >= until {
+                    (api.media_parse_stop)(self.raw);
+                    return None;
+                }
+                thread::sleep(Duration::from_millis(2));
+            }
+        }
+        let info = self.info();
+        if info.width == 0
+            || info.height == 0
+            || info.sar != 1.
+            || info.width > 4096
+            || info.height > 4096
+            || u64::from(info.width) * u64::from(info.height) > 9_000_000
+        {
+            return None;
+        }
+        super::d3d::VideoOutput::new(out.clone(), info.width, info.height).ok()
+    }
     pub fn info(&self) -> Details {
         let api = &self.owner.api;
         let mut d = Details {
@@ -123,16 +154,26 @@ pub(super) struct Player {
     pub raw: Handle,
     pub media: Media,
     pub output: Option<Arc<Output>>,
+    direct: Option<super::d3d::VideoOutput>,
     started: bool,
 }
 impl Player {
     pub fn new(media: Media, output: Option<Arc<Output>>) -> Result<Self> {
+        Self::with_output(media, output, None)
+    }
+    fn with_output(
+        media: Media,
+        output: Option<Arc<Output>>,
+        direct: Option<super::d3d::VideoOutput>,
+    ) -> Result<Self> {
         let owner = &media.owner;
         let api = &owner.api;
         let raw = unsafe { (api.media_player_new)(owner.raw) };
         ensure!(!raw.is_null(), "libvlc_media_player_new");
         unsafe {
-            if let Some(mail) = output.as_ref() {
+            if direct.is_none()
+                && let Some(mail) = output.as_ref()
+            {
                 (api.video_set_callbacks)(
                     raw,
                     frames::lock,
@@ -148,6 +189,7 @@ impl Player {
             raw,
             media,
             output,
+            direct,
             started: false,
         })
     }
@@ -226,6 +268,30 @@ impl Session {
     ) -> Result<Self> {
         let camera = source.camera.is_some();
         let media = Media::new(owner, if camera { "dshow://" } else { &source.path })?;
+        let direct = if s.on(P::GpuVideo)
+            && !camera
+            && !is_url(&source.path)
+            && crate::files::kind(&source.path) == crate::files::Kind::Video
+        {
+            media.direct_video(&output)
+        } else {
+            None
+        };
+        // VLC 3 creates vout as a child of the player. Per-media options
+        // alone do not reach the output. Isolate COM handles per session.
+        let mut media = media;
+        let mut direct = direct;
+        if let Some(video) = &direct {
+            let mut opts = media.owner.options.clone();
+            opts.extend(video.options().map(|s| format!("--{s}")));
+            match Instance::create(media.owner.api.clone(), opts, media.owner.silent) {
+                Ok(private) => media = Media::new(private, &source.path)?,
+                Err(_) => direct = None,
+            }
+        }
+        output
+            .direct
+            .store(direct.is_some(), std::sync::atomic::Ordering::Release);
         if let Some((video, audio)) = &source.camera {
             if !video.is_empty() {
                 media.option(&format!("dshow-vdev={video}"))?
@@ -245,11 +311,13 @@ impl Session {
             } else {
                 "no-drop-late-frames"
             })?;
-            media.option(if s.on(P::HwDecode) && !s.on(P::SubEnabled) {
-                "avcodec-hw=any"
-            } else {
-                "avcodec-hw=none"
-            })?;
+            media.option(
+                if direct.is_some() || (s.on(P::HwDecode) && !s.on(P::SubEnabled)) {
+                    "avcodec-hw=any"
+                } else {
+                    "avcodec-hw=none"
+                },
+            )?;
             media.option(if s.on(P::SubAuto) {
                 "sub-autodetect-file"
             } else {
@@ -264,7 +332,7 @@ impl Session {
                 }
             }
         }
-        let player = Player::new(media, Some(output))?;
+        let player = Player::with_output(media, Some(output), direct)?;
         let now = Instant::now();
         let pending_seek = (source.time > 0).then_some(source.time);
         let mut session = Self {
@@ -656,6 +724,13 @@ impl Session {
                         1200
                     });
             }
+        }
+        if self.player.direct.is_some()
+            && let Some(out) = &self.player.output
+            && out.produced() == 0
+            && (status == Status::Error || self.opened.elapsed() > Duration::from_secs(3))
+        {
+            out.failed.store(true, std::sync::atomic::Ordering::Release);
         }
         let notice = self.player.media.owner.notice();
         if !notice.is_empty() {

@@ -12,6 +12,7 @@ An existing FFmpeg executable can be selected with `$env:FFMPEG_EXE`. Both build
 The suite generates silent videos, English and Polish SRT files, a chaptered MKV with multiple tracks and a WAV file. It exercises the offscreen interface, a hidden Win32 window and libVLC. It also converts media to MP4, MP3 and WAV, reopens each file and checks its tracks. Test settings, logs and images stay under `build/`. The suite needs no VLC installation, camera, optical drive or streaming account.
 
 - `-Stress` adds 1080p60 and 4K H.264 playback.
+- `-DirectVideo` tests GPU texture sharing, subtitles, PNG snapshots and automatic recovery after a simulated output failure. It requires a hardware Direct3D 11 adapter.
 - `-Warp` repeats the native window and screenshot tests with Direct3D software rendering. Both rendering paths test English and Polish.
 - The appearance tests switch between both icons in light and dark themes, check the saved preference and query the small and large Win32 window icons after each change.
 - `-Preview` creates a 16-second walkthrough at `build/rust-tests/BettererPlayer.mp4` from the native renderer.
@@ -28,6 +29,8 @@ cargo test --locked -- --test-threads=1
 The generated media tests use the runtime in `dist/`. The packaged EXE checks use an isolated engine cache under `build/` and remove it after the run. They run sequentially because libVLC and the UI language setting share process state. The mouse and keyboard tests click each independent video, audio and subtitle menu, change tracks while paused, check the single Close button in About and reorder a 10,000-item queue. The slide tests reverse a transition mid-flight, restore each tab's scroll position and check both library edges and reduced motion.
 
 ## Comparing the Windows players
+
+The results below are for [v1.2.0-dev.4](https://github.com/s1rd0/BettererPlayer/tree/v1.2.0-dev.4). Version 1.2.0-dev.5 adds GPU video output. The comparison script keeps the earlier two memory profiles for reproducibility. Use `-DirectVideo` with `compare-vlc.ps1` to replace the hardware-assisted memory profile with the new Direct3D 11 profile.
 
 Run `./tests/run.ps1 -Stress` once to build the standalone EXE and generate the clips. Use the same Windows x64 session, graphics adapter and power plan for every run. Close unrelated heavy workloads.
 

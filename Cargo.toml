@@ -1,6 +1,6 @@
 [package]
 name = "betterer-player"
-version = "1.2.0-dev.4"
+version = "1.2.0-dev.5"
 edition = "2024"
 rust-version = "1.88"
 license = "GPL-3.0-only"
@@ -22,6 +22,7 @@ anyhow = "1"
 fastrand = "2"
 png = "0.18"
 windows-numerics = "0.3"
+windows-core = "0.62"
 
 [dependencies.windows]
 version = "0.62.2"

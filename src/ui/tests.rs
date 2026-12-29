@@ -836,3 +836,35 @@ fn library_transitions_preserve_content() -> Result<()> {
     assert_eq!(app.queue.items.len(), 400);
     Ok(())
 }
+
+#[test]
+#[ignore = "requires a Direct3D 11 hardware adapter and generated samples"]
+fn direct_video_ui() -> Result<()> {
+    let _com = engine::Apartment::new();
+    let (mut app, mut g) = make(false)?;
+    app.engine.gpu_available = true;
+    app.open_files(vec![sample()], false);
+    until(&mut app, &mut g, |a, g| {
+        g.frame.is_some() && a.state.position > 500 && a.state.selected(Kind::Sub) >= 0
+    })?;
+    assert!(g.frame.as_ref().unwrap().surface.is_some());
+    snap(&mut app, &mut g, "gpu-video")?;
+    let image = build().join("rust-tests/gpu-snapshot.png");
+    g.snapshot(&image, true)?;
+    assert!(image.metadata()?.len() > 30000);
+    app.show(Panel::Tracks(Kind::Sub), 0, Rect::default());
+    snap(&mut app, &mut g, "gpu-subs")?;
+    app.hide(true);
+    app.pause(true);
+    until(&mut app, &mut g, |a, _| a.state.status == Status::Paused)?;
+    app.engine
+        .output
+        .failed
+        .store(true, std::sync::atomic::Ordering::Release);
+    until(&mut app, &mut g, |a, g| {
+        g.frame.as_ref().is_some_and(|f| f.surface.is_none()) && a.state.status == Status::Paused
+    })?;
+    assert!(!app.engine.gpu_available);
+    assert!(app.prefs.on(P::GpuVideo));
+    Ok(())
+}

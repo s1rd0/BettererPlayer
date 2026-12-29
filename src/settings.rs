@@ -139,6 +139,7 @@ preferences! {
     SubEncoding => ("subEncoding", 0, 0, 3),
     NetworkCache => ("networkCache", 1000, 100, 10000),
     FileCache => ("fileCache", 300, 50, 5000),
+    GpuVideo => ("gpuVideo", 1, 0, 1),
     HwDecode => ("hwDecode", 0, 0, 1),
     DropLate => ("dropLate", 1, 0, 1),
     AllowNetwork => ("allowNetwork", 1, 0, 1),

@@ -225,3 +225,20 @@ fn conversion() {
     }
     std::fs::remove_dir(dir).unwrap();
 }
+
+#[test]
+#[ignore = "requires a Direct3D 11 hardware adapter and generated samples"]
+fn direct_surface() {
+    let _com = Apartment::new();
+    let mut engine = engine();
+    engine.gpu_available = true;
+    let s = Settings::default();
+    engine.open(Source::file(&sample()), &s).unwrap();
+    let state = until(&engine, |_| engine.output.produced() > 3);
+    let frame = engine.output.consume().unwrap();
+    assert!(frame.surface.is_some(), "Direct3D 11 not active: {state:?}");
+    assert!(frame.bytes().is_empty());
+    assert_eq!((frame.width, frame.height), (1280, 720));
+    assert!(!engine.output.failed.load(Ordering::Acquire));
+    engine.stop();
+}

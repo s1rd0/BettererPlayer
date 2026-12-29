@@ -598,7 +598,13 @@ pub fn lookup(text: &str) -> &str {
         "Try effect" => "Wypróbuj efekt",
         "Type" => "Typ",
         "Up one folder" => "Folder nadrzędny",
-        "Use hardware decoding with subtitles off" => "Dekoduj sprzętowo przy wyłączonych napisach",
+        "Direct3D 11 video" => "Obraz przez Direct3D 11",
+        "Hardware decoding in compatibility mode without subtitles" => {
+            "Dekodowanie sprzętowe bez napisów w trybie zgodności"
+        }
+        "Video output" => "Wyjście obrazu",
+        "Compatibility mode" => "Tryb zgodności",
+        "Switched to compatibility mode." => "Włączono tryb zgodności.",
         "VLC could not open this source." => "VLC zgłosił problem z otwarciem źródła.",
         "Vertical" => "Pionowe",
         "Very large" => "Bardzo duże",
@@ -621,8 +627,8 @@ pub fn lookup(text: &str) -> &str {
         "Window" => "Okno",
         "Window and panel transitions" => "Przejścia okien i paneli",
         "Windows" => "Okna",
-        "With subtitles on, the CPU decodes video and the GPU draws the interface." => {
-            "Przy włączonych napisach obraz dekoduje procesor, a interfejs renderuje GPU."
+        "Keep supported local videos and subtitles on the GPU. Turn this off for compatibility mode." => {
+            "Obraz i napisy z obsługiwanych plików lokalnych pozostają na GPU. Wyłącz, aby użyć trybu zgodności."
         }
         "Work" => "Praca",
         "Yellow" => "Żółty",

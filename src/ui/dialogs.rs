@@ -287,6 +287,16 @@ impl App {
             ("Duration", timestamp(s.length, true)),
             ("Video codec", d.video_codec.clone()),
             (
+                "Video output",
+                if g.frame.as_ref().is_some_and(|f| f.surface.is_some()) {
+                    "Direct3D 11".into()
+                } else if g.frame.is_some() {
+                    tr("Compatibility mode").into()
+                } else {
+                    String::new()
+                },
+            ),
+            (
                 "Dimensions",
                 if d.width > 0 {
                     format!("{} × {} px", d.width, d.height)

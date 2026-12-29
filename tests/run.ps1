@@ -4,6 +4,7 @@ param(
     [string]$Toolchain,
     [string]$VlcArchive,
     [switch]$Stress,
+    [switch]$DirectVideo,
     [switch]$Warp,
     [switch]$Benchmark,
     [switch]$Preview
@@ -27,6 +28,7 @@ try {
     & cargo.exe @tests -- --test-threads=1
     if ($LASTEXITCODE) { throw 'Unit tests failed' }
     $flags = @('--ignored','--test-threads=1','--skip','walkthrough','--skip','benchmark')
+    if (!$DirectVideo) { $flags += @('--skip','direct_surface','--skip','direct_video_ui') }
     if (!$Stress) { $flags += @('--skip','high_resolution_and_multitrack') }
     & cargo.exe @tests -- @flags
     if ($LASTEXITCODE) { throw 'Media or interface tests failed' }

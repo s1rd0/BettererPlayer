@@ -5,6 +5,7 @@ param(
     [ValidateRange(1, 60)] [int]$IdleRounds = 12,
     [ValidateRange(1, 60)] [int]$VideoRounds = 8,
     [string]$VlcArchive,
+    [switch]$DirectVideo,
     [switch]$Pilot
 )
 $ErrorActionPreference = 'Stop'
@@ -60,6 +61,7 @@ function Measure-PlayerRun([string]$name, [string]$scene, [int]$round, [int]$pos
     $clip = [IO.Path]::GetFileNameWithoutExtension($file)
     if ($name.StartsWith('BP')) {
         $preset = @('welcome=1', 'language=1', 'winW=1280', 'winH=720', 'maximize=0', 'rememberSize=0')
+        if ($name -ne 'BP-direct') { $preset += 'gpuVideo=0' }
         if ($name -eq 'BP-auto') { $preset += 'hwDecode=1', 'subEnabled=0' }
         [IO.File]::WriteAllLines((Join-Path $profileDir 'settings.txt'), [string[]]$preset)
         $exe = $betterer
@@ -156,7 +158,7 @@ try {
         $players = @('BP-default', 'VLC-auto')
         $rounds = $IdleRounds
         if ($cases[$scene]) {
-            $players += 'BP-auto', 'VLC-cpu'
+            $players += $(if ($DirectVideo) { 'BP-direct' } else { 'BP-auto' }), 'VLC-cpu'
             $rounds = $VideoRounds
         }
         if ($Pilot) { $rounds = 0 }
