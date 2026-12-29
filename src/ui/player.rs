@@ -775,7 +775,14 @@ impl App {
             && self.view_motion.running(self.now);
         let layered = panel_move || side_move || choice_move || tab_move || test_move || view_move;
         g.begin(layered)?;
-        self.main_view(g, self.side.open && !side_move);
+        if view_move && let Some(mut view) = self.previous_view.take() {
+            view.swap(self);
+            self.main_view(g, true);
+            view.swap(self);
+            self.previous_view = Some(view);
+        } else {
+            self.main_view(g, self.side.open && !side_move);
+        }
         if self.panel.panel.modal() {
             self.hits.clear();
             g.raw(
@@ -834,7 +841,6 @@ impl App {
                 false,
             ));
         } else if view_move {
-            g.fill(self.view_dest, 0x111111, 5., 1.);
             g.overlay()?;
             self.hits.clear();
             self.main_view(g, true);

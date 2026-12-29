@@ -146,6 +146,7 @@ pub struct App {
     test_dest: Option<Rect>,
     toggles: [Motion; P::ALL.len()],
     view_motion: Motion,
+    previous_view: Option<library::PreviousLibrary>,
     view_origin: Rect,
     view_dest: Rect,
     message: String,
@@ -260,6 +261,7 @@ impl App {
             test_dest: None,
             toggles: [Motion::default(); P::ALL.len()],
             view_motion: Motion::default(),
+            previous_view: None,
             view_origin: Rect::default(),
             view_dest: Rect::default(),
             message: String::new(),
@@ -447,6 +449,8 @@ impl App {
             },
         )?;
         self.screen = g.area();
+        self.view_motion.direct(1.);
+        self.previous_view = None;
         self.hits.clear();
         self.choice = Choice::default();
         self.dirty = true;

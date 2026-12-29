@@ -7,6 +7,38 @@ const NAV: [(Nav, &str, &str); 6] = [
     (Nav::Lists, "Saved playlists", "lists"),
     (Nav::Recent, "Recent", "recent"),
 ];
+// The shader needs the outgoing view as its background. Layout changes
+// reuse the current list. Navigation transfers the old vectors here before
+// loading the next directory, so no queue or thumbnail data is copied.
+pub(super) struct PreviousLibrary {
+    expanded: bool,
+    grid: bool,
+    nav: Nav,
+    search: bool,
+    busy: bool,
+    row_height: f32,
+    columns: usize,
+    scroll: ScrollBar,
+    rows: Option<(Vec<String>, Vec<usize>)>,
+}
+impl PreviousLibrary {
+    pub(super) fn swap(&mut self, app: &mut App) {
+        use std::mem::swap;
+        let side = &mut app.side;
+        swap(&mut self.expanded, &mut side.expanded);
+        swap(&mut self.grid, &mut side.grid);
+        swap(&mut self.nav, &mut side.nav);
+        swap(&mut self.search, &mut side.search);
+        swap(&mut self.busy, &mut side.busy);
+        swap(&mut self.columns, &mut side.columns);
+        swap(&mut self.row_height, &mut side.row_height);
+        if let Some((files, visible)) = &mut self.rows {
+            swap(files, &mut side.files);
+            swap(visible, &mut side.visible);
+        }
+        swap(&mut self.scroll, app.scroll(Scroll::Side));
+    }
+}
 impl App {
     pub(super) fn toggle_side(&mut self, open: bool) {
         if self.mini {
@@ -30,7 +62,9 @@ impl App {
         self.last_activity = self.now;
         self.dirty = true;
     }
-    pub(super) fn side_transition(&mut self, origin: Rect, entire: bool) {
+    pub(super) fn side_transition(&mut self, origin: Rect, change: ViewChange) {
+        self.previous_view = None;
+        self.view_motion.direct(1.);
         if !self.motion()
             || self.panel.panel != Panel::None
             || self.mini
@@ -39,6 +73,24 @@ impl App {
         {
             return;
         }
+        let entire = change == ViewChange::Expand;
+        let side = &mut self.side;
+        self.previous_view = Some(PreviousLibrary {
+            expanded: side.expanded,
+            grid: side.grid,
+            nav: side.nav,
+            search: side.search,
+            busy: side.busy,
+            row_height: side.row_height,
+            columns: side.columns,
+            scroll: self.scrolls[Scroll::Side as usize],
+            rows: (change == ViewChange::Navigate).then(|| {
+                (
+                    std::mem::take(&mut side.files),
+                    std::mem::take(&mut side.visible),
+                )
+            }),
+        });
         self.view_origin = origin;
         self.view_dest = if entire {
             rect(0., 40., self.screen.w, self.screen.h - 40.)
@@ -51,7 +103,7 @@ impl App {
     }
     pub(super) fn navigate(&mut self, nav: Nav, record: bool) {
         if self.side.nav != nav {
-            self.side_transition(self.find(A::SideNav(nav)), false);
+            self.side_transition(self.find(A::SideNav(nav)), ViewChange::Navigate);
             if record {
                 self.side.history.truncate(self.side.point + 1);
                 self.side.history.push(nav);
@@ -312,13 +364,23 @@ impl App {
         } else {
             1
         };
-        self.side.columns = columns;
         let w = if grid {
             (list.w - 12. - (columns - 1) as f32 * 22.) / columns as f32
         } else {
             list.w - 12.
         };
         let h = if grid { w * 0.5625 + 58. } else { 43. };
+        // Keep the first visible file in view when changing layout or DPI.
+        let old_h = self.side.row_height;
+        let old_columns = self.side.columns;
+        if old_h > 0. && (old_columns != columns || (old_h - h).abs() > 0.01) {
+            let scroll = self.scroll(Scroll::Side);
+            let row = scroll.pos / old_h;
+            let index = row.floor() as usize * old_columns;
+            scroll.pos = ((index / columns) as f32 + row.fract()) * h;
+        }
+        self.side.columns = columns;
+        self.side.row_height = h;
         let rows = n.div_ceil(columns);
         let first = self.begin_scroll(g, Scroll::Side, list, rows as f32 * h + 9.);
         if n == 0 {

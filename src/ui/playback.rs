@@ -511,6 +511,9 @@ impl App {
         250
     }
     pub fn update(&mut self, g: &mut G) -> Result<()> {
+        if self.previous_view.is_some() && !self.view_motion.running(self.now) {
+            self.previous_view = None;
+        }
         if !self.side.open && !self.side.motion.running(self.now) {
             self.side.expanded = false
         }

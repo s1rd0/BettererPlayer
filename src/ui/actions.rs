@@ -699,9 +699,8 @@ impl App {
                 Nav::Home => self.browse(Purpose::Media, b),
             },
             A::SideExpand => {
-                self.side_transition(b, true);
+                self.side_transition(b, ViewChange::Expand);
                 self.side.expanded = !self.side.expanded;
-                self.scroll(Scroll::Side).pos = 0.;
             }
             A::SideHistory(d) => {
                 if let Some(i) = self.side.point.checked_add_signed(d as isize)
@@ -712,9 +711,8 @@ impl App {
                 }
             }
             A::SideView => {
-                self.side_transition(b, false);
+                self.side_transition(b, ViewChange::Layout);
                 self.side.grid = !self.side.grid;
-                self.scroll(Scroll::Side).pos = 0.;
             }
             A::SideSort => {
                 self.side.desc = !self.side.desc;

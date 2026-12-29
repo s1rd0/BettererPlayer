@@ -314,7 +314,7 @@ pub struct Popup {
     pub motion: Motion,
     pub closing: bool,
 }
-#[derive(Default)]
+#[derive(Default, Clone, Copy)]
 pub struct ScrollBar {
     pub area: Rect,
     pub bar: Rect,
@@ -530,6 +530,13 @@ pub struct Side {
     pub cursor: usize,
     pub directory: PathBuf,
     pub columns: usize,
+    pub row_height: f32,
+}
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum ViewChange {
+    Expand,
+    Layout,
+    Navigate,
 }
 pub struct Location {
     pub pictures: PathBuf,

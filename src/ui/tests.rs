@@ -562,3 +562,68 @@ fn walkthrough() -> Result<()> {
     std::fs::rename(temp, dir.join("BettererPlayer.mp4"))?;
     Ok(())
 }
+
+#[test]
+#[ignore = "requires generated media and runtime"]
+fn library_transitions_preserve_content() -> Result<()> {
+    let _com = engine::Apartment::new();
+    let (mut app, mut g) = make(false)?;
+    app.prefs.set(P::Thumbnails, 0);
+    app.queue.add((0..400).map(|i| format!("Video {i}.mp4")));
+    app.toggle_side(true);
+    app.side.expanded = true;
+    app.render(&mut g)?;
+    app.scroll(Scroll::Side).set(61. * 43.);
+    app.render(&mut g)?;
+    let first = app.find(A::SideItem(61));
+    assert!(first.valid());
+    let bright_pixels = |buf: &[u8]| {
+        let mut count = 0;
+        for y in first.y as usize..first.bottom() as usize {
+            let row = &buf[y * 1280 * 4..(y + 1) * 1280 * 4];
+            for px in row[(first.x as usize) * 4..(first.right() as usize) * 4]
+                .as_chunks::<4>()
+                .0
+            {
+                if px[1] > 88 {
+                    count += 1;
+                }
+            }
+        }
+        count
+    };
+    let before = bright_pixels(&g.read()?);
+    assert!(before > 50);
+    app.system_motion = true;
+    click(&mut app, &mut g, A::SideView, false)?;
+    // The old first row must still be visible underneath the new lens.
+    assert!(bright_pixels(&g.read()?) > before / 2);
+    assert!(app.side.grid && app.find(A::SideItem(61)).valid());
+    app.now += 130.;
+    app.render(&mut g)?;
+    assert!(app.find(A::SideItem(61)).valid());
+    app.now += 500.;
+    app.update(&mut g)?;
+    app.render(&mut g)?;
+    assert!(app.previous_view.is_none());
+    click(&mut app, &mut g, A::SideExpand, false)?;
+    app.now += 120.;
+    app.render(&mut g)?;
+    assert!(app.find(A::SideItem(60)).valid());
+    app.now += 500.;
+    app.update(&mut g)?;
+    app.render(&mut g)?;
+    click(&mut app, &mut g, A::SideNav(Nav::Videos), false)?;
+    assert_eq!(app.side.nav, Nav::Videos);
+    assert!(app.previous_view.is_some());
+    // Continue on the simulated timeline after waiting for the real reader.
+    let navigated = app.now;
+    until(&mut app, &mut g, |a, _| !a.side.busy)?;
+    app.now = navigated + 500.;
+    app.update(&mut g)?;
+    app.render(&mut g)?;
+    assert_eq!(app.side.files.len(), 5);
+    assert!(app.previous_view.is_none());
+    assert_eq!(app.queue.items.len(), 400);
+    Ok(())
+}
