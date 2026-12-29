@@ -1,0 +1,11 @@
+/build/
+/dist/
+/.vs/
+__pycache__/
+.venv/
+*.pdb
+*.ilk
+/tests/output/
+*.user
+*.obj
+*.log
