@@ -14,7 +14,7 @@
         if(fullscreen)toggleFull();else if(mini)toggleMini();
     }
     void shutDown(){
-        if(exportJob.active()){confirm(L"Konwersja w toku",L"Przerwać konwersję i zamknąć program?",L"Niedokończony plik tymczasowy zostanie usunięty.",L"Zamknij",{A::Done,9});return;}
+        if(exportJob.active()){confirm(tr(L"Conversion in progress"),tr(L"Cancel the conversion and close the player?"),tr(L"The unfinished temporary file will be deleted."),tr(L"Close"),{A::Done,9});return;}
         if(wnd&&!offscreen)DestroyWindow(wnd);
     }
     void doConfirmed(int i){
@@ -24,11 +24,11 @@
                 if(nav==Nav::Home)refreshSide();
                 show(Panel::Queue,queueRoot);break;
             case 2:
-                prefs.reset();prefs.set(P::welcome,1);prefs.normalize();
+                prefs.reset();prefs.set(P::welcome,1);prefs.normalize();applyLanguage();
                 for(int n=0;n<int(P::count);n++)toggles[n].direct(float(prefs[P(n)]));
                 if(active()){engine.applyRunning(prefs);engine.eq(prefs);}
                 syncPalette();pinWindow();resizeWindow();
-                show(Panel::Prefs,gearRoot,int(Page::General));notify(L"Przywrócono ustawienia domyślne");break;
+                show(Panel::Prefs,gearRoot,int(Page::General));notify(tr(L"Default settings restored"));break;
             case 3:prefs.recent.clear();prefs.resume.clear();refreshSide();show(Panel::Prefs,gearRoot,int(Page::Privacy));break;
             case 4:prefs.favorites.clear();refreshSide();show(Panel::Prefs,gearRoot,int(Page::Library));break;
             case 5:keys=defaultKeys;show(Panel::Help);break;
@@ -50,14 +50,14 @@
             case Louder:changeVolume(prefs[P::volume]+prefs[P::volumeStep]);break;
             case Slower:case Faster:case NormalSpeed:
                 changeSetting(P::speed,code==NormalSpeed?100:prefs[P::speed]+(code==Faster?10:-10));
-                notify(L"Prędkość   "+number(prefs[P::speed]/100.,2)+L"×");break;
+                notify(tr(L"Speed   ")+number(prefs[P::speed]/100.,2)+L"×");break;
             case TrackSub:cycleTrack(TrackKind::Sub);break;
             case SubOff:cycleTrack(TrackKind::Sub,true);break;
             case TrackAudio:cycleTrack(TrackKind::Audio);break;
             case DelaySub:case AdvanceSub:case DelayAudio:case AdvanceAudio:{
                 auto key=code==DelaySub||code==AdvanceSub?P::subDelay:P::audioDelay;
                 changeSetting(key,prefs[key]+(code==AdvanceSub||code==AdvanceAudio?-50:50));
-                notify(wstring(key==P::subDelay?L"Napisy   ":L"Dźwięk   ")+signedNumber(prefs[key])+L" ms");break;
+                notify(wstring(key==P::subDelay?tr(L"Subtitles   "):tr(L"Audio   "))+signedNumber(prefs[key])+L" ms");break;
             }
             case FrameStep:engine.step();break;
             case ShowTime:notify(timestamp(displayTime,true)+L"   /   "+timestamp(duration,true));break;
@@ -124,7 +124,7 @@
             case A::Preferences:show(Panel::Prefs,b,i);break;
             case A::Hotkeys:show(Panel::Help,b);break;
             case A::EditKey:recordingKey=recordingKey==i?-1:i;break;
-            case A::ResetKeys:confirm(L"Skróty klawiaturowe",L"Przywrócić domyślne przypisania?",L"Własne skróty zostaną zastąpione.",L"Przywróć",{A::Done,5});break;
+            case A::ResetKeys:confirm(tr(L"Keyboard shortcuts"),tr(L"Restore the default shortcuts?"),tr(L"This will replace your custom shortcuts."),tr(L"Restore"),{A::Done,5});break;
             case A::Edit:focusField(Field(i));break;
             case A::ClearText:input(Field(i)).assign(L"");edited(Field(i));edit=Field(i);break;
             case A::Browse:browse(Purpose(i),b);break;
@@ -150,7 +150,7 @@
             case A::OpenRecent:{
                 vector<Option> o;
                 for(int n=0;n<int(prefs.recent.size());++n)o.emplace_back(displayName(prefs.recent[n]),Key{A::LoadNamed,n});
-                if(o.empty())o.emplace_back(prefs[P::recent]?L"Brak historii":L"Włącz historię…",Key{A::Preferences,int(Page::Privacy)});
+                if(o.empty())o.emplace_back(prefs[P::recent]?tr(L"No history"):tr(L"Enable history…"),Key{A::Preferences,int(Page::Privacy)});
                 presentChoice(b,std::move(o),true);break;
             }
             case A::LoadNamed:
@@ -168,10 +168,10 @@
             case A::Skip:hidePanel();break;
             case A::Accent:changeSetting(P::accent,i);break;
             case A::Theme:changeSetting(P::theme,i);break;
-            case A::TestGlass:testMotion.open(now,ms(418));if(!motion())notify(L"Animacje są wyłączone.");break;
+            case A::TestGlass:testMotion.open(now,ms(418));if(!motion())notify(tr(L"Animations are off."));break;
             case A::SetTrack:chooseTrack(TrackKind(i),j);break;
             case A::AddSub:case A::AddAudio:
-                if(!active())notify(L"Najpierw otwórz plik multimedialny.",true);
+                if(!active())notify(tr(L"Open a media file first."),true);
                 else browse(key.a==A::AddSub?Purpose::Subtitle:Purpose::Audio,b);break;
             case A::Output:engine.setDevice(i);device=engine.devices[i].id;break;
             case A::RefreshDevices:engine.refreshDevices();device=engine.currentDevice();break;
@@ -182,13 +182,13 @@
                 else removeQueue(i);break;
             case A::Sort:queue.sort(sortDesc);sortDesc=!sortDesc;dirty();break;
             case A::ClearQueue:
-                if(queue.count())confirm(L"Wyczyść kolejkę",L"Usunąć wszystkie pozycje z kolejki?",L"Pliki pozostaną na dysku.",L"Wyczyść",{A::Done,1});break;
+                if(queue.count())confirm(tr(L"Clear queue"),tr(L"Remove all items from the queue?"),tr(L"Your files will stay on disk."),tr(L"Clear"),{A::Done,1});break;
             case A::Mark:if(current()&&i>=0&&i<int(current()->marks.size()))seekTo(current()->marks[i].time);break;
             case A::AddMark:addMark();break;
             case A::RemoveMark:if(current()&&i>=0&&i<int(current()->marks.size()))current()->marks.erase(current()->marks.begin()+i);break;
             case A::Chapter:engine.chapter(i);break;
             case A::Favorite:if(queue.valid(i))toggleFavorite(queue.items[i].path);break;
-            case A::SavePlaylist:if(queue.count())browse(Purpose::SavePlaylist,b);else notify(L"Kolejka jest pusta.");break;
+            case A::SavePlaylist:if(queue.count())browse(Purpose::SavePlaylist,b);else notify(tr(L"The queue is empty."));break;
             case A::LoadPlaylist:browse(Purpose::Playlist,b);break;
             case A::SideNav:selectNav(Nav(i));break;
             case A::SideItem:
@@ -209,10 +209,10 @@
                 }
                 break;
             case A::SideAdd:{
-                vector<Option> o={{L"Otwórz plik…",{A::Browse,int(Purpose::Media)}},{L"Dodaj do kolejki…",{A::Browse,int(Purpose::Enqueue)}},
-                    {L"Utwórz listę…",{A::Show,int(Panel::Playlist)}},{L"Wczytaj listę…",A::LoadPlaylist}};
-                if(nav==Nav::Videos||nav==Nav::Music)o.emplace_back(L"Wybierz folder…",Key{A::Browse,int(Purpose::Library)});
-                o.emplace_back(L"Ustawienia biblioteki",Key{A::Preferences,int(Page::Library)});
+                vector<Option> o={{tr(L"Open file…"),{A::Browse,int(Purpose::Media)}},{tr(L"Add to queue…"),{A::Browse,int(Purpose::Enqueue)}},
+                    {tr(L"Create playlist…"),{A::Show,int(Panel::Playlist)}},{tr(L"Load playlist…"),A::LoadPlaylist}};
+                if(nav==Nav::Videos||nav==Nav::Music)o.emplace_back(tr(L"Choose folder…"),Key{A::Browse,int(Purpose::Library)});
+                o.emplace_back(tr(L"Library settings"),Key{A::Preferences,int(Page::Library)});
                 presentChoice(b,std::move(o));break;
             }
             case A::SideExpand:animateLibrary(b,true);expanded=!expanded;scroll(Scroll::Side).pos=0;break;
@@ -226,10 +226,10 @@
             case A::MiniPlay:toggleSide(false);break;
             case A::MiniClose:if(mini)toggleMini();else stopPlayback();break;
             case A::MiniMode:if(ui.panel!=Panel::None)hidePanel(true);toggleMini();break;
-            case A::ResetSettings:confirm(L"Ustawienia domyślne",L"Przywrócić domyślne ustawienia?",L"Historia i pozycje zostaną wyczyszczone.",L"Przywróć",{A::Done,2});break;
-            case A::ClearHistory:confirm(L"Prywatność",L"Wyczyścić historię i zapamiętane pozycje?",L"Pliki pozostaną na dysku.",L"Wyczyść",{A::Done,3});break;
-            case A::ClearLibrary:confirm(L"Ulubione",L"Wyczyścić listę ulubionych?",L"Pliki pozostaną na dysku.",L"Wyczyść",{A::Done,4});break;
-            case A::Snapshot:if(graphics().frame)browse(Purpose::SaveSnapshot,b);else notify(L"Brak klatki do zapisania.");break;
+            case A::ResetSettings:confirm(tr(L"Default settings"),tr(L"Restore the default settings?"),tr(L"This will clear history and saved playback positions."),tr(L"Restore"),{A::Done,2});break;
+            case A::ClearHistory:confirm(tr(L"Privacy"),tr(L"Clear history and saved playback positions?"),tr(L"Your files will stay on disk."),tr(L"Clear"),{A::Done,3});break;
+            case A::ClearLibrary:confirm(tr(L"Favorites"),tr(L"Clear all favorites?"),tr(L"Your files will stay on disk."),tr(L"Clear"),{A::Done,4});break;
+            case A::Snapshot:if(graphics().frame)browse(Purpose::SaveSnapshot,b);else notify(tr(L"No frame to save."));break;
             case A::Info:show(Panel::Info,b);break;
             case A::About:show(Panel::About,b);break;
             case A::ChoosePreset:{
@@ -245,7 +245,7 @@
                 resetRange({P::eqOn,P::eqGain,P::audioLang,P::soundChannel,P::audioDelay,P::startVolume,P::boost,P::rememberVolume});
                 prefs.eq.fill(0);eqPreset=-1;prefs.normalize();engine.volume(prefs);engine.eq(prefs);engine.channel(0);engine.delays(prefs);break;
             case A::ResetSubs:
-                resetRange({P::subSize,P::subBold,P::subBack,P::subColor,P::subOpacity,P::subOutline,P::subPosition});notify(L"Styl będzie zastosowany przy otwarciu.");break;
+                resetRange({P::subSize,P::subBold,P::subBack,P::subColor,P::subOpacity,P::subOutline,P::subPosition});notify(tr(L"The style will apply when you open a file."));break;
             case A::ResetAppearance:
                 resetRange({P::motion,P::sheen,P::glassPower,P::motionTime,P::accent,P::contrast,P::theme,P::uiScale});syncPalette();resizeWindow();break;
             case A::TogglePin:changeSetting(P::alwaysTop,!prefs[P::alwaysTop]);break;
@@ -256,14 +256,14 @@
                 else presentChoice(b,{{L"MP4   ·   H.264 + AAC",{A::Format,0,1},conversion==0},
                     {L"MP3   ·   192 kb/s",{A::Format,1,1},conversion==1},{L"WAV",{A::Format,2,1},conversion==2}});
                 break;
-            case A::CancelExport:confirm(L"Przerwij konwersję",L"Przerwać tworzenie pliku?",L"Niedokończony plik tymczasowy zostanie usunięty.",L"Przerwij",{A::Done,6});break;
-            case A::StartMatch:if(queue.count())browse(Purpose::SubFolder,b);else notify(L"Najpierw dodaj pliki do kolejki.",true);break;
+            case A::CancelExport:confirm(tr(L"Cancel conversion"),tr(L"Stop converting this file?"),tr(L"The unfinished temporary file will be deleted."),tr(L"Stop conversion"),{A::Done,6});break;
+            case A::StartMatch:if(queue.count())browse(Purpose::SubFolder,b);else notify(tr(L"Add files to the queue first."),true);break;
             case A::ApproveMatch:if(i>=0&&i<int(matches.size()))matches[i].enabled=!matches[i].enabled;break;
             case A::IntervalA:setInterval(false);break;
             case A::IntervalB:setInterval(true);break;
-            case A::IntervalClear:aTime=bTime=-1;notify(L"Pętla A–B wyłączona");break;
+            case A::IntervalClear:aTime=bTime=-1;notify(tr(L"A-B loop off"));break;
             case A::ChooseSleep:{
-                vector<Option> o={{L"Wyłączony",{A::SetSleep,0},sleepUntil<=0}};
+                vector<Option> o={{tr(L"Off"),{A::SetSleep,0},sleepUntil<=0}};
                 for(int n:{5,10,15,20,30,45,60,90,120})o.emplace_back(to_wstring(n)+L" min",Key{A::SetSleep,n});
                 presentChoice(b,std::move(o));break;
             }

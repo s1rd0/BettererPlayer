@@ -13,7 +13,7 @@ if not ffmpeg:
 out = ROOT / 'build/preview'
 out.mkdir(parents=True, exist_ok=True)
 temporary = out / 'render.mp4'
-with subprocess.Popen([ROOT/'build/test-showcase.exe', ROOT/'build/Media', out], stdout=subprocess.PIPE) as render:
+with subprocess.Popen([ROOT/'build/test-showcase.exe', ROOT/'build/samples', out], stdout=subprocess.PIPE) as render:
     try:
         job = subprocess.run([
             ffmpeg, '-hide_banner', '-loglevel', 'error', '-nostdin', '-y',

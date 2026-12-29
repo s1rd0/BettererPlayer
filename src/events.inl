@@ -1,56 +1,66 @@
-    void initKeys(){
+    void applyLanguage() {
+        language::select(prefs[P::language]);
+        // Rebuild captions without losing shortcuts edited in this session.
+        auto bindings=std::move(keys);keys.clear();
+        initKeys(false);
+        for(size_t i=0;i<min(keys.size(),bindings.size());++i)keys[i].key=bindings[i].key;
+        if(active()){chapters.clear();refreshTracks();}
+        invalidate();
+    }
+    void initKeys(bool loadSaved=true){
         auto add=[&](wstring group,wstring name,int code,Key command,bool ctrl=false,bool shift=false,bool alt=false){
             keys.push_back({std::move(group),std::move(name),{code,ctrl,shift,alt},command});
         };
-        auto basic=L"Podstawowe",play=L"Odtwarzanie",tracksGroup=L"Obraz i dźwięk",other=L"Okna";
-        add(basic,L"Otwórz plik",'O',A::Folder,true);
-        add(basic,L"Otwórz folder",'F',{A::Browse,int(Purpose::Folder)},true);
-        add(basic,L"Otwórz strumień",'N',{A::Show,int(Panel::Network)},true);
-        add(basic,L"Otwórz płytę",'D',{A::Show,int(Panel::Disc)},true);
-        add(basic,L"Urządzenie przechwytujące",'C',{A::Show,int(Panel::Capture)},true);
-        add(basic,L"Konwertuj",'R',{A::Show,int(Panel::Convert)},true);
-        add(basic,L"Pełny ekran",'F',A::Fullscreen);
-        add(basic,L"Czas odtwarzania",'T',{A::Action,ShowTime});
-        add(basic,L"Pokaż paski w trybie pełnoekranowym",'I',{A::Action,ToggleControls});
-        add(play,L"Odtwarzanie i pauza",VK_SPACE,A::Play);
+        auto basic=tr(L"Basics"),play=tr(L"Playback"),tracksGroup=tr(L"Video and audio"),other=tr(L"Windows");
+        add(basic,tr(L"Open file"),'O',A::Folder,true);
+        add(basic,tr(L"Open folder"),'F',{A::Browse,int(Purpose::Folder)},true);
+        add(basic,tr(L"Open stream"),'N',{A::Show,int(Panel::Network)},true);
+        add(basic,tr(L"Open disc"),'D',{A::Show,int(Panel::Disc)},true);
+        add(basic,tr(L"Capture device"),'C',{A::Show,int(Panel::Capture)},true);
+        add(basic,tr(L"Convert"),'R',{A::Show,int(Panel::Convert)},true);
+        add(basic,tr(L"Full screen"),'F',A::Fullscreen);
+        add(basic,tr(L"Playback time"),'T',{A::Action,ShowTime});
+        add(basic,tr(L"Show controls in full screen"),'I',{A::Action,ToggleControls});
+        add(play,tr(L"Play or pause"),VK_SPACE,A::Play);
         add(play,L"Stop",'S',A::Stop);
-        add(play,L"Następny plik",'N',A::Next);add(play,L"Poprzedni plik",'P',A::Prev);
-        add(play,L"Przejdź do czasu",'T',{A::Show,int(Panel::Jump)},true);
-        add(play,L"Do tyłu",VK_LEFT,{A::Action,JumpBack});add(play,L"Do przodu",VK_RIGHT,{A::Action,JumpForward});
-        add(play,L"Cofnij o 3 sekundy",VK_LEFT,{A::Action,BackSmall},false,true);
-        add(play,L"Przewiń o 3 sekundy",VK_RIGHT,{A::Action,ForwardSmall},false,true);
-        add(play,L"Cofnij o minutę",VK_LEFT,{A::Action,BackLarge},true);
-        add(play,L"Przewiń o minutę",VK_RIGHT,{A::Action,ForwardLarge},true);
-        add(play,L"Wolniej",VK_OEM_MINUS,{A::Action,Slower});add(play,L"Szybciej",VK_OEM_PLUS,{A::Action,Faster});
-        add(play,L"Normalne tempo",VK_OEM_PLUS,{A::Action,NormalSpeed},true);
-        add(play,L"Następna klatka",'E',{A::Action,FrameStep});
-        add(play,L"Dodaj zakładkę",'B',A::AddMark,true,true);
-        add(play,L"Początek pętli A",'A',A::IntervalA,true,true);
-        add(play,L"Koniec pętli B",'D',A::IntervalB,true,true);
-        add(play,L"Wyłącz pętlę A–B",'X',A::IntervalClear,true,true);
-        add(tracksGroup,L"Głośniej",VK_UP,{A::Action,Louder});add(tracksGroup,L"Ciszej",VK_DOWN,{A::Action,Quieter});
-        add(tracksGroup,L"Wyciszenie",'M',A::Mute);add(tracksGroup,L"Zmień ścieżkę audio",'B',{A::Action,TrackAudio});
-        add(tracksGroup,L"Wybierz kolejne napisy",'V',{A::Action,TrackSub});
-        add(tracksGroup,L"Włącz lub wyłącz napisy",'V',{A::Action,SubOff},false,true);
-        add(tracksGroup,L"Otwórz napisy z pliku",'V',A::AddSub,true);
-        add(tracksGroup,L"Przyspiesz napisy o 50 ms",'G',{A::Action,AdvanceSub});
-        add(tracksGroup,L"Opóźnij napisy o 50 ms",'H',{A::Action,DelaySub});
-        add(tracksGroup,L"Przyspiesz dźwięk o 50 ms",'J',{A::Action,AdvanceAudio});
-        add(tracksGroup,L"Opóźnij dźwięk o 50 ms",'K',{A::Action,DelayAudio});
-        add(tracksGroup,L"Zapisz klatkę",'S',A::Snapshot,false,true);
-        add(other,L"Menu główne",'M',A::ToggleMenu,false,false,true);
-        add(other,L"Biblioteka",'B',A::Sidebar,true);
-        add(other,L"Kolejka",'L',A::Queue,true);
-        add(other,L"Zapisz kolejkę",'S',A::SavePlaylist,true);
-        add(other,L"Preferencje",'P',{A::Preferences,int(Page::General)},true);
-        add(other,L"Ustawienia ShockGlass",'G',{A::Preferences,int(Page::Glass)},true);
-        add(other,L"Informacje o multimediach",'I',A::Info,true);
-        add(other,L"Miniodtwarzacz",'M',A::MiniMode,true);
-        add(other,L"Zawsze na wierzchu",'T',A::TogglePin,true,true);
-        add(other,L"Skróty klawiaturowe",VK_F1,A::Hotkeys);
-        add(other,L"O programie",VK_F1,A::About,false,true);
-        add(other,L"Zakończ",'Q',{A::Action,ExitPlayer},true);
+        add(play,tr(L"Next file"),'N',A::Next);add(play,tr(L"Previous file"),'P',A::Prev);
+        add(play,tr(L"Jump to time"),'T',{A::Show,int(Panel::Jump)},true);
+        add(play,tr(L"Seek backward"),VK_LEFT,{A::Action,JumpBack});add(play,tr(L"Seek forward"),VK_RIGHT,{A::Action,JumpForward});
+        add(play,tr(L"Back 3 seconds"),VK_LEFT,{A::Action,BackSmall},false,true);
+        add(play,tr(L"Forward 3 seconds"),VK_RIGHT,{A::Action,ForwardSmall},false,true);
+        add(play,tr(L"Back 1 minute"),VK_LEFT,{A::Action,BackLarge},true);
+        add(play,tr(L"Forward 1 minute"),VK_RIGHT,{A::Action,ForwardLarge},true);
+        add(play,tr(L"Slower"),VK_OEM_MINUS,{A::Action,Slower});add(play,tr(L"Faster"),VK_OEM_PLUS,{A::Action,Faster});
+        add(play,tr(L"Normal speed"),VK_OEM_PLUS,{A::Action,NormalSpeed},true);
+        add(play,tr(L"Next frame"),'E',{A::Action,FrameStep});
+        add(play,tr(L"Add bookmark"),'B',A::AddMark,true,true);
+        add(play,tr(L"Loop start A"),'A',A::IntervalA,true,true);
+        add(play,tr(L"Loop end B"),'D',A::IntervalB,true,true);
+        add(play,tr(L"Clear A-B loop"),'X',A::IntervalClear,true,true);
+        add(tracksGroup,tr(L"Volume up"),VK_UP,{A::Action,Louder});add(tracksGroup,tr(L"Volume down"),VK_DOWN,{A::Action,Quieter});
+        add(tracksGroup,tr(L"Mute"),'M',A::Mute);add(tracksGroup,tr(L"Switch audio track"),'B',{A::Action,TrackAudio});
+        add(tracksGroup,tr(L"Next subtitle track"),'V',{A::Action,TrackSub});
+        add(tracksGroup,tr(L"Toggle subtitles"),'V',{A::Action,SubOff},false,true);
+        add(tracksGroup,tr(L"Open subtitle file"),'V',A::AddSub,true);
+        add(tracksGroup,tr(L"Show subtitles 50 ms earlier"),'G',{A::Action,AdvanceSub});
+        add(tracksGroup,tr(L"Show subtitles 50 ms later"),'H',{A::Action,DelaySub});
+        add(tracksGroup,tr(L"Play audio 50 ms earlier"),'J',{A::Action,AdvanceAudio});
+        add(tracksGroup,tr(L"Play audio 50 ms later"),'K',{A::Action,DelayAudio});
+        add(tracksGroup,tr(L"Save snapshot"),'S',A::Snapshot,false,true);
+        add(other,tr(L"Main menu"),'M',A::ToggleMenu,false,false,true);
+        add(other,tr(L"Library"),'B',A::Sidebar,true);
+        add(other,tr(L"Queue"),'L',A::Queue,true);
+        add(other,tr(L"Save queue"),'S',A::SavePlaylist,true);
+        add(other,tr(L"Preferences"),'P',{A::Preferences,int(Page::General)},true);
+        add(other,tr(L"ShockGlass settings"),'G',{A::Preferences,int(Page::Glass)},true);
+        add(other,tr(L"Media information"),'I',A::Info,true);
+        add(other,tr(L"Mini player"),'M',A::MiniMode,true);
+        add(other,tr(L"Always on top"),'T',A::TogglePin,true,true);
+        add(other,tr(L"Keyboard shortcuts"),VK_F1,A::Hotkeys);
+        add(other,tr(L"About"),VK_F1,A::About,false,true);
+        add(other,tr(L"Quit"),'Q',{A::Action,ExitPlayer},true);
         defaultKeys=keys;
+        if(!loadSaved)return;
         std::ifstream in(prefs.dir/L"keys.txt",std::ios::binary);
         int n,value;while(in>>n>>value)if(n>=0&&n<int(keys.size())&&value>=0&&value<2048)keys[n].key=Binding::unpack(value);
     }
@@ -115,10 +125,10 @@
         if(recordingKey>=0){
             if(vk==VK_ESCAPE){recordingKey=-1;invalidate();return true;}
             if(vk==VK_SHIFT||vk==VK_CONTROL||vk==VK_MENU||vk==VK_LWIN||vk==VK_RWIN)return true;
-            if((alt&&vk==VK_F4)||vk==VK_TAB||vk==VK_RETURN){notify(L"Wybierz inny skrót.",true);return true;}
+            if((alt&&vk==VK_F4)||vk==VK_TAB||vk==VK_RETURN){notify(tr(L"Choose a different shortcut."),true);return true;}
             auto candidate=vk==VK_DELETE?Binding{}:Binding{vk,ctrl,shift,alt};
             for(int i=0;i<int(keys.size());i++)if(i!=recordingKey&&candidate.code&&candidate==keys[i].key){
-                notify(L"Skrót jest zajęty   ·   "+keys[i].name,true);return true;
+                notify(tr(L"Shortcut in use   ·   ")+keys[i].name,true);return true;
             }
             keys[recordingKey].key=candidate;recordingKey=-1;dirty();return true;
         }

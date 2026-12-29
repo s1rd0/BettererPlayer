@@ -24,15 +24,15 @@ struct ExportJob {
         std::error_code ec;
         if(!input.is_absolute()||!output.is_absolute()||!fs::is_regular_file(input,ec)||!playable(fileType(input))
             ||fs::exists(output,ec)||fs::exists(temp,ec)){
-            error=L"Wybierz plik wejściowy i nową nazwę pliku wynikowego.";return false;
+            error=tr(L"Choose an input file and a new output file name.");return false;
         }
         // Keep the user's output name out of the VLC stream-output grammar.
         string dst=utf8(temp.generic_wstring());
         if(dst.find_first_of("\"'\r\n{}")!=string::npos){
-            error=L"Wybierz folder bez znaków cudzysłowu i nawiasów klamrowych.";return false;
+            error=tr(L"Choose a path without quotes or braces.");return false;
         }
         auto m=api.v_media_new_path(engine.vlc,utf8(input.wstring()).c_str());
-        if(!m){error=L"Nie można wczytać pliku.";return false;}
+        if(!m){error=tr(L"Could not load the file.");return false;}
         string chain=format==0?"transcode{vcodec=h264,vb=4000,acodec=mp4a,ab=192,channels=2,samplerate=48000}":
             format==1?"transcode{vcodec=none,acodec=mp3,ab=192,channels=2,samplerate=44100}":
                       "transcode{vcodec=none,acodec=s16l,channels=2,samplerate=48000}";
@@ -44,7 +44,7 @@ struct ExportJob {
         player=api.v_media_player_new(engine.vlc);
         if(player)api.v_media_player_set_media(player,m);
         api.v_media_release(m);
-        if(!player||api.v_media_player_play(player)!=0){stop();error=L"Nie można uruchomić konwersji.";return false;}
+        if(!player||api.v_media_player_play(player)!=0){stop();error=tr(L"Could not start conversion.");return false;}
         return true;
     }
     bool update(){
@@ -57,7 +57,7 @@ struct ExportJob {
             std::error_code ec;
             if(state==libvlc_Ended&&fs::file_size(temp,ec)>32&&!ec&&MoveFileExW(temp.c_str(),file.c_str(),MOVEFILE_WRITE_THROUGH)){
                 complete=true;progress=1;
-            }else error=L"Nie udało się zapisać wyniku. Sprawdź format i folder.";
+            }else error=tr(L"Could not save the output. Check the format and folder.");
             return true;
         }
         return false;

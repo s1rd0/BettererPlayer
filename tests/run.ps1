@@ -1,9 +1,9 @@
 [CmdletBinding()]
-param([string]$Toolchain, [switch]$Stress, [switch]$Warp, [switch]$Preview)
+param([string]$Toolchain, [switch]$Stress, [switch]$Warp, [switch]$Preview, [switch]$Benchmark, [string]$VlcArchive)
 $ErrorActionPreference = 'Stop'
 Push-Location -LiteralPath (Split-Path $PSScriptRoot)
 try {
-    & ./build.ps1 -Diagnostics -Toolchain $Toolchain
+    & ./build.ps1 -Diagnostics -Toolchain $Toolchain -VlcArchive $VlcArchive
 
     # Keep a single flag in an array. Splatting a scalar string sends one
     # argument per character to Python in PowerShell.
@@ -13,7 +13,7 @@ try {
     if ($LASTEXITCODE) {throw 'Failed to generate media fixtures'}
     $out = Join-Path $PWD ('build/tests-' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
     $null = New-Item -ItemType Directory -Path $out
-    $sample = Join-Path $PWD 'build/Media/Nad jeziorem.mp4'
+    $sample = Join-Path $PWD 'build/samples/A Lake at Sunset.mp4'
     function Test-BettererPlayer {
         param([string]$Group, [string]$Mode, [string]$Media = $sample, [switch]$Software)
         if (!(Test-Path -LiteralPath $Media -PathType Leaf)) { throw "Missing test media $Media" }
@@ -46,6 +46,25 @@ try {
     $code = $LASTEXITCODE
     Get-Content "$out/engine/engine-log.txt" | Where-Object {$_ -match 'FAIL|RESULT|EXCEPTION'}
     if ($code) {throw "Engine test failed. See $out/engine"}
+    if ($Benchmark) {
+        Build-PlayerTest 'benchmark'
+        $report=Join-Path $out 'benchmark-ms.csv'
+        $columns='Init,FirstView,FirstFrame,VideoUI,Prefs,Glass,Queue'
+        $columns | Set-Content -Encoding ascii -LiteralPath $report
+        $null=& ./build/test-benchmark.exe $sample
+        if ($LASTEXITCODE) {throw 'Benchmark warm-up failed'}
+        foreach ($i in 1..7) {
+            $line=& ./build/test-benchmark.exe $sample
+            if ($LASTEXITCODE) {throw 'Benchmark failed'}
+            $line | Add-Content -Encoding ascii -LiteralPath $report
+        }
+        $rows=Import-Csv -LiteralPath $report
+        Write-Output 'Median of seven warm runs in milliseconds'
+        foreach ($column in $columns.Split(',')) {
+            $sorted=$rows | ForEach-Object {[double]::Parse($_.$column,[cultureinfo]::InvariantCulture)} | Sort-Object
+            Write-Output "$column $($sorted[3])"
+        }
+    }
     if ($Preview) {
         Build-PlayerTest 'showcase'
         py ./tests/preview.py

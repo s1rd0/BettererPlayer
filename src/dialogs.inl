@@ -1,103 +1,103 @@
     wstring exportExtension()const{return conversion==0?L".mp4":conversion==1?L".mp3":L".wav";}
     void dialogFooter(Box b,wstring_view label,bool valid=true,Key key=A::Accept){
-        button(A::Cancel,{b.x+20,b.b()-54,106,34},L"Anuluj");
+        button(A::Cancel,{b.x+20,b.b()-54,106,34},tr(L"Cancel"));
         button(key,{b.r()-176,b.b()-54,156,34},label,true,valid);
     }
     void paintNetwork(Box b){
-        auto& g=graphics();drawChrome(b,L"Otwórz strumień sieciowy",true,true);
+        auto& g=graphics();drawChrome(b,tr(L"Open network stream"),true,true);
         Box r=b.pad(21,0);float y=b.y+68;
-        g.text(L"Adresy sieciowe",{r.x,y,r.w,30},16,0xd4d4d4);
-        g.text(prefs[P::allowNetwork]?L"Wpisz po jednym adresie w każdym wierszu.":L"Strumienie są wyłączone w preferencjach.",{r.x,y+30,r.w,27},14,0x939393);
+        g.text(tr(L"Network addresses"),{r.x,y,r.w,30},16,0xd4d4d4);
+        g.text(prefs[P::allowNetwork]?tr(L"Enter one address per line."):tr(L"Network streams are disabled in Preferences."),{r.x,y+30,r.w,27},14,0x939393);
         float h=clamp(b.h-344,62.f,192.f);
         editor(Field::URL,{r.x,y+67,r.w,h},L"https://…",0,true);y+=h+83;
         separator({r.x,y,r.w,1});
-        g.text(L"Nazwa listy w tej sesji (opcjonalna)",{r.x,y+9,r.w,32},15,0xcacaca);
-        editor(Field::StreamTitle,{r.x,y+48,r.w,34},L"Nazwa strumienia");
-        if(b.h>520)g.text(L"Obsługiwane źródła   ·   HTTP(S), RTSP, RTMP, RTP, UDP, MMS, SRT i FTP",{r.x,y+96,r.w,28},13,0x929292);
-        dialogFooter(b,L"Odtwórz",prefs[P::allowNetwork]&&!trim(input(Field::URL).text).empty());
+        g.text(tr(L"Playlist name for this session (optional)"),{r.x,y+9,r.w,32},15,0xcacaca);
+        editor(Field::StreamTitle,{r.x,y+48,r.w,34},tr(L"Stream name"));
+        if(b.h>520)g.text(tr(L"Supported sources   ·   HTTP(S), RTSP, RTMP, RTP, UDP, MMS, SRT and FTP"),{r.x,y+96,r.w,28},13,0x929292);
+        dialogFooter(b,tr(L"Play"),prefs[P::allowNetwork]&&!trim(input(Field::URL).text).empty());
     }
     void paintDisc(Box b){
-        auto& g=graphics();drawChrome(b,L"Otwórz płytę",true,true);
+        auto& g=graphics();drawChrome(b,tr(L"Open disc"),true,true);
         Box r=b.pad(24,0);float y=b.y+73;
-        g.text(L"Typ płyty",{r.x,y,r.w,28},16,0xd9d9d9);y+=40;
+        g.text(tr(L"Disc type"),{r.x,y,r.w,28},16,0xd9d9d9);y+=40;
         const wchar_t* labels[]={L"DVD",L"Blu-ray",L"Audio CD"};
         for(int i=0;i<3;i++)button({A::DiscType,i},{r.x+i*r.w/3,y,r.w/3-6,37},labels[i],i==discMode);
-        y+=76;g.text(L"Napęd optyczny",{r.x,y,r.w,27},15,0xbfbfbf);
-        combo(A::DiscDrive,{r.x,y+39,r.w-59,36},optical.empty()?L"Nie wykryto napędu":optical[drive].wstring(),!optical.empty());
-        glyphButton(A::Disc,{r.r()-43,y+39,36,36},0xe72c,L"Odśwież");
-        dialogFooter(b,L"Odtwórz",!optical.empty());
+        y+=76;g.text(tr(L"Optical drive"),{r.x,y,r.w,27},15,0xbfbfbf);
+        combo(A::DiscDrive,{r.x,y+39,r.w-59,36},optical.empty()?tr(L"No drive detected"):optical[drive].wstring(),!optical.empty());
+        glyphButton(A::Disc,{r.r()-43,y+39,36,36},0xe72c,tr(L"Refresh"));
+        dialogFooter(b,tr(L"Play"),!optical.empty());
     }
     void paintCapture(Box b){
-        auto& g=graphics();drawChrome(b,L"Urządzenie przechwytujące",true,true);
+        auto& g=graphics();drawChrome(b,tr(L"Capture device"),true,true);
         Box r=b.pad(22,0);float y=b.y+64;
-        g.text(L"Podgląd z kamery   ·   DirectShow",{r.x,y,r.w,34},17,0xe3e3e3);
-        g.text(L"Podgląd uruchomi się dopiero po kliknięciu przycisku na dole.",{r.x,y+37,r.w,24},14,0xb4b4b4);
+        g.text(tr(L"Camera preview   ·   DirectShow"),{r.x,y,r.w,34},17,0xe3e3e3);
+        g.text(tr(L"The preview starts only when you select Start preview."),{r.x,y+37,r.w,24},14,0xb4b4b4);
         y+=82;
-        g.text(L"Nazwa kamery",{r.x,y,r.w,26},14,0xababab);
-        editor(Field::CaptureDevice,{r.x,y+30,r.w,35},L"Domyślna kamera systemu");
-        g.text(L"Nazwa mikrofonu (opcjonalna)",{r.x,y+84,r.w,26},14,0xababab);
-        editor(Field::CaptureMic,{r.x,y+114,r.w,35},L"Bez mikrofonu");
-        if(b.h>410)g.text(L"Aby zakończyć podgląd, naciśnij S.",{r.x,y+172,r.w,27},13,0x959595);
-        dialogFooter(b,L"Uruchom podgląd");
+        g.text(tr(L"Camera name"),{r.x,y,r.w,26},14,0xababab);
+        editor(Field::CaptureDevice,{r.x,y+30,r.w,35},tr(L"Default camera"));
+        g.text(tr(L"Microphone name (optional)"),{r.x,y+84,r.w,26},14,0xababab);
+        editor(Field::CaptureMic,{r.x,y+114,r.w,35},tr(L"No microphone"));
+        if(b.h>410)g.text(tr(L"Press S to stop the preview."),{r.x,y+172,r.w,27},13,0x959595);
+        dialogFooter(b,tr(L"Start preview"));
     }
     void paintConvert(Box b){
-        auto& g=graphics();drawChrome(b,L"Konwertuj plik",true,true);
+        auto& g=graphics();drawChrome(b,tr(L"Convert file"),true,true);
         Box r=b.pad(22,0);
         bool enabled=!exportJob.active();float y=b.y+63;
         auto fileField=[&](wstring label,const fs::path& path,Purpose purpose){
             g.text(label,{r.x,y,r.w,26},14,0xc9c9c9);
             Box f{r.x,y+31,r.w-132,34};g.fill(f,0x090909,5);
-            g.text(path.empty()?L"Wybierz plik":path.wstring(),f.pad(12,0),14,0xb4b4b4);
-            button({A::Browse,int(purpose)},{r.r()-119,y+31,119,34},L"Przeglądaj…",false,enabled);
+            g.text(path.empty()?tr(L"Choose file"):path.wstring(),f.pad(12,0),14,0xb4b4b4);
+            button({A::Browse,int(purpose)},{r.r()-119,y+31,119,34},tr(L"Browse…"),false,enabled);
             y+=83;
         };
-        fileField(L"Plik wejściowy",convertInput,Purpose::ConvertSource);
+        fileField(tr(L"Input file"),convertInput,Purpose::ConvertSource);
         const wchar_t* formats[]={L"MP4   ·   H.264 + AAC",L"MP3   ·   192 kb/s",L"WAV   ·   PCM 48 kHz"};
-        g.text(L"Format wynikowy",{r.x,y,r.w,26},14,0xc9c9c9);
+        g.text(tr(L"Output format"),{r.x,y,r.w,26},14,0xc9c9c9);
         combo(A::Format,{r.x,y+31,r.w,34},formats[conversion],enabled);y+=83;
-        fileField(L"Plik wynikowy",convertOutput,Purpose::ConvertDest);
+        fileField(tr(L"Output file"),convertOutput,Purpose::ConvertDest);
         if(exportJob.active()||exportJob.complete){
             g.fill({r.x,y,r.w,12},0x090909,4);g.fill({r.x,y,r.w*exportJob.progress,12},accent,4);
-            g.text(exportJob.complete?L"Zapisano plik":L"Konwertowanie   "+number(100*exportJob.progress,0)+L"%",{r.x,y+16,r.w,26},14,0xbdbdbd);
+            g.text(exportJob.complete?tr(L"File saved"):tr(L"Converting   ")+number(100*exportJob.progress,0)+L"%",{r.x,y+16,r.w,26},14,0xbdbdbd);
         }else if(!exportJob.error.empty())g.text(exportJob.error,{r.x,y,r.w,29},14,accent);
         if(exportJob.active()){
-            button(A::CancelExport,{r.x,b.b()-54,150,34},L"Przerwij");
-            button(A::ClosePanel,{r.r()-140,b.b()-54,140,34},L"W tle",true);
-        }else dialogFooter(b,L"Konwertuj",!convertInput.empty()&&!convertOutput.empty());
+            button(A::CancelExport,{r.x,b.b()-54,150,34},tr(L"Stop conversion"));
+            button(A::ClosePanel,{r.r()-140,b.b()-54,140,34},tr(L"Background"),true);
+        }else dialogFooter(b,tr(L"Convert"),!convertInput.empty()&&!convertOutput.empty());
     }
     void paintInfo(Box b){
-        auto& g=graphics();drawChrome(b,L"Informacje o multimediach");
+        auto& g=graphics();drawChrome(b,tr(L"Media information"));
         auto stats=engine.stats();
         auto vals=vector<std::pair<wstring,wstring>>{
-            {L"Plik",current()?fileTitle():L"—"},
-            {L"Czas trwania",duration>0?timestamp(duration,true):L"—"},
-            {L"Kodek obrazu",info.videoCodec},{L"Wymiary",info.w?to_wstring(info.w)+L" × "+to_wstring(info.h)+L" px":L"—"},
-            {L"Liczba klatek na sekundę",info.fps>0?number(info.fps,2):L"—"},
-            {L"Kodek dźwięku",info.audioCodec},
-            {L"Dźwięk",info.channels?to_wstring(info.channels)+L" kan.  ·  "+to_wstring(info.sampleRate)+L" Hz":L"—"},
-            {L"Zdekodowane klatki",to_wstring(stats.i_decoded_video)},
-            {L"Wyświetlone klatki",to_wstring(stats.i_displayed_pictures)},
-            {L"Pominięte klatki",to_wstring(stats.i_lost_pictures)},
-            {L"Silnik",L"libVLC "+engine.api.version()}
+            {tr(L"File"),current()?fileTitle():L"-"},
+            {tr(L"Duration"),duration>0?timestamp(duration,true):L"-"},
+            {tr(L"Video codec"),info.videoCodec},{tr(L"Dimensions"),info.w?to_wstring(info.w)+L" × "+to_wstring(info.h)+L" px":L"-"},
+            {tr(L"Frame rate"),info.fps>0?number(info.fps,2):L"-"},
+            {tr(L"Audio codec"),info.audioCodec},
+            {tr(L"Audio"),info.channels?to_wstring(info.channels)+tr(L" ch.  ·  ")+to_wstring(info.sampleRate)+L" Hz":L"-"},
+            {tr(L"Decoded frames"),to_wstring(stats.i_decoded_video)},
+            {tr(L"Displayed frames"),to_wstring(stats.i_displayed_pictures)},
+            {tr(L"Skipped frames"),to_wstring(stats.i_lost_pictures)},
+            {tr(L"Engine"),L"libVLC "+engine.api.version()}
         };
         Box area{b.x+20,b.y+64,b.w-40,b.h-86};
         float y=beginScroll(Scroll::Content,area,vals.size()*42.f);
         for(auto& [label,value]:vals){
             g.text(label,{area.x+7,y,area.w*.43f,42},14,0x999999);
-            g.text(value.empty()?L"—":value,{area.x+area.w*.43f,y,area.w*.57f-14,42},14,0xe0e0e0,Right);
+            g.text(value.empty()?L"-":value,{area.x+area.w*.43f,y,area.w*.57f-14,42},14,0xe0e0e0,Right);
             separator({area.x,y+41,area.w-9,1});y+=42;
         }
         endScroll(Scroll::Content);
     }
     void paintHelp(Box b) {
-        auto& g=graphics();drawChrome(b,L"Skróty klawiaturowe",true,true);
+        auto& g=graphics();drawChrome(b,tr(L"Keyboard shortcuts"),true,true);
         g.fill({b.x,b.y+45,b.w,51},0x090909);
-        editor(Field::HelpSearch,{b.x+10,b.y+53,b.w-211,34},L"Szukaj skrótu",0xe721);
-        button(A::ResetKeys,{b.r()-188,b.y+53,178,34},L"Przywróć domyślne");
+        editor(Field::HelpSearch,{b.x+10,b.y+53,b.w-211,34},tr(L"Find a shortcut"),0xe721);
+        button(A::ResetKeys,{b.r()-188,b.y+53,178,34},tr(L"Restore defaults"));
         auto query=lower(trim(input(Field::HelpSearch).text));
         Box r{b.x+22,b.y+102,b.w-44,b.h-178};
-        g.text(L"Działanie",{r.x,r.y,r.w*.45f,35},13,0x969696);
-        g.text(L"Skrót w odtwarzaczu",{r.x+r.w*.5f,r.y,r.w*.5f-9,35},13,0x969696,Center);
+        g.text(tr(L"Action"),{r.x,r.y,r.w*.45f,35},13,0x969696);
+        g.text(tr(L"Player shortcut"),{r.x+r.w*.5f,r.y,r.w*.5f-9,35},13,0x969696,Center);
         separator({r.x,r.y+38,r.w,1});
         Box list{r.x,r.y+42,r.w,r.h-42};
         vector<int> visibleKeys;float content=0;wstring group;
@@ -114,25 +114,25 @@
             if(y+45>=list.y&&y<list.b()){
                 g.text(o.name,{r.x+3,y,r.w*.49f,46},14,0xc5c5c5);
                 Box item{r.x+r.w*.5f,y+6,r.w*.5f-12,34};
-                Key key{A::EditKey,i};hit(key,item,L"Kliknij, a następnie naciśnij nowy skrót");
+                Key key{A::EditKey,i};hit(key,item,tr(L"Click, then press the new shortcut"));
                 g.fill(item,0x090909,5);if(recordingKey==i||hot==key)g.stroke(item,accent,5,.85f);
-                g.text(recordingKey==i?L"Naciśnij klawisze…":o.key.label(),item.pad(22,0),14,0xdedede,Center);
+                g.text(recordingKey==i?tr(L"Press keys…"):o.key.label(),item.pad(22,0),14,0xdedede,Center);
                 g.glyph(0xe70f,{item.r()-32,item.y,27,34},14,0x868686);
             }
             y+=46;if(y>=list.b())break;
         }
         endScroll(Scroll::Content);
-        g.text(recordingKey<0?L"Kliknij skrót, aby go zmienić.":L"Esc anuluje zmianę. Delete usuwa skrót.",{b.x+22,b.b()-54,b.w-196,34},13,0xa0a0a0);
-        button(A::ClosePanel,{b.r()-132,b.b()-54,112,34},L"Gotowe",true);
+        g.text(recordingKey<0?tr(L"Click a shortcut to change it."):tr(L"Esc cancels. Delete clears the shortcut."),{b.x+22,b.b()-54,b.w-196,34},13,0xa0a0a0);
+        button(A::ClosePanel,{b.r()-132,b.b()-54,112,34},tr(L"Done"),true);
     }
     void paintMatch(Box b){
-        auto& g=graphics();drawChrome(b,L"Dopasuj napisy do kolejki");
+        auto& g=graphics();drawChrome(b,tr(L"Match subtitles to queue"));
         g.fill({b.x,b.y+48,b.w,49},0x090909);
-        g.text(L"Z kolejki",{b.x+20,b.y+53,183,35},14,0xc2c2c2);
-        button(A::StartMatch,{b.x+197,b.y+53,183,35},L"Wybierz folder…",false,true,0xe8b7);
+        g.text(tr(L"Queue item"),{b.x+20,b.y+53,183,35},14,0xc2c2c2);
+        button(A::StartMatch,{b.x+197,b.y+53,183,35},tr(L"Choose folder…"),false,true,0xe8b7);
         g.text(importDir.wstring(),{b.x+400,b.y+53,b.w-420,35},13,0xaaabaa);
         Box body{b.x+20,b.y+113,b.w-40,b.h-192};float y=beginScroll(Scroll::Content,body,matches.size()*42.f);
-        if(matches.empty())g.text(L"Nie znaleziono pasujących nazw plików.",body,15,0x979797,Center);
+        if(matches.empty())g.text(tr(L"No matching file names found."),body,15,0x979797,Center);
         bool checked=false;
         for(int i=0;i<int(matches.size());i++,y+=42){
             auto& m=matches[i];if(!queue.valid(m.index))continue;
@@ -146,26 +146,26 @@
             g.text(displayName(m.subtitle),{row.x+row.w*.535f+34,y,row.w*.465f-70,40},14,0xc3c3c3);
             if(m.enabled)g.checkmark({row.r()-33,y,32,40},accent);
         }
-        endScroll(Scroll::Content);dialogFooter(b,L"Zastosuj",checked);
+        endScroll(Scroll::Content);dialogFooter(b,tr(L"Apply"),checked);
     }
     void paintPlaylist(Box b){
-        auto& g=graphics();drawChrome(b,L"Nowa lista odtwarzania",true,true);
+        auto& g=graphics();drawChrome(b,tr(L"New playlist"),true,true);
         auto r=b.pad(22,0);float y=b.y+75;
-        g.text(L"Nazwa listy",{r.x,y,r.w,24},16,0xdedede);
-        editor(Field::PlaylistName,{r.x,y+35,r.w,35},L"Moja lista");y+=91;
+        g.text(tr(L"Playlist name"),{r.x,y,r.w,24},16,0xdedede);
+        editor(Field::PlaylistName,{r.x,y+35,r.w,35},tr(L"My playlist"));y+=91;
         separator({r.x,y,r.w,1});y+=13;
-        g.text(L"Pliki   ·   "+to_wstring(playlistFiles.size()),{r.x,y,r.w-215,38},15,0xcecece);
-        button({A::Browse,int(Purpose::Enqueue)},{r.r()-185,y,185,34},L"Dodaj pliki…",false,true,0xe710);y+=50;
+        g.text(tr(L"Files   ·   ")+to_wstring(playlistFiles.size()),{r.x,y,r.w-215,38},15,0xcecece);
+        button({A::Browse,int(Purpose::Enqueue)},{r.r()-185,y,185,34},tr(L"Add files…"),false,true,0xe710);y+=50;
         Box panel{r.x,y,r.w,b.b()-y-78};g.fill(panel,0x0b0b0b,5);
         float top=beginScroll(Scroll::Content,panel.pad(5),playlistFiles.size()*38.f);
-        if(playlistFiles.empty())g.text(L"Przeciągnij pliki tutaj lub kliknij „Dodaj pliki”.",panel,14,0x9b9b9b,Center);
+        if(playlistFiles.empty())g.text(tr(L"Drop files here or select Add files."),panel,14,0x9b9b9b,Center);
         for(int i=0;i<int(playlistFiles.size());i++){
             Box item{panel.x+12,top+i*38,panel.w-24,36};if(item.y>panel.b())break;
             if(item.b()<panel.y)continue;
             g.text(displayName(playlistFiles[i]),{item.x,item.y,item.w-45,item.h},14,0xbfbfbf);
-            glyphButton({A::Remove,i,1},{item.r()-32,item.y+2,30,30},0xe711,L"Usuń z listy",13);
+            glyphButton({A::Remove,i,1},{item.r()-32,item.y+2,30,30},0xe711,tr(L"Remove from playlist"),13);
         }
-        endScroll(Scroll::Content);dialogFooter(b,L"Zapisz",!playlistFiles.empty()&&!trim(input(Field::PlaylistName).text).empty());
+        endScroll(Scroll::Content);dialogFooter(b,tr(L"Save"),!playlistFiles.empty()&&!trim(input(Field::PlaylistName).text).empty());
     }
     void paintOnboard(Box b){
         auto& g=graphics();g.shadow(b);g.fill(b,0x0e0e0e,14);
@@ -173,20 +173,20 @@
         if(onboarding==0){
             float cy=b.cy()-30*k;
             cone({b.cx()-59*k,b.y+119*k,118*k,133*k},accent);
-            g.text(L"Witaj w Betterer Player",{b.x+10,cy-68*k,b.w-20,48*k},clamp(32*k,20.f,32.f),0xf0f0f0,Center);
+            g.text(tr(L"Welcome to Betterer Player"),{b.x+10,cy-68*k,b.w-20,48*k},clamp(32*k,20.f,32.f),0xf0f0f0,Center);
             Box line{b.cx()-w/2,cy+12*k,w,30};
-            g.text(L"Odtwarzaj filmy i muzykę za pomocą silnika VLC.",line,k<.7f?14.f:16.f,0xb7b7b7);
-            g.text(L"Wybierz folder, od którego chcesz zacząć przeglądanie biblioteki.",line.move(0,28*k+3),k<.7f?13.f:16.f,0xb7b7b7);
+            g.text(tr(L"Play videos and music with the built-in VLC engine."),line,k<.7f?14.f:16.f,0xb7b7b7);
+            g.text(tr(L"Choose where to start browsing your library."),line.move(0,28*k+3),k<.7f?13.f:16.f,0xb7b7b7);
             float y=cy+130*k;
             Box folder{line.x,y,w-129,35};g.fill(folder,0x080808,4);g.stroke(folder,0x282828,4);
             g.text(homeDir.wstring(),folder.pad(10,0),14,0xbebebe);
-            button({A::SetRoot,0},{line.r()-119,y,119,35},L"Przeglądaj…");
+            button({A::SetRoot,0},{line.r()-119,y,119,35},tr(L"Browse…"));
         }else{
             Box preview=b.pad(17,18);preview.h-=89;
             g.fill(preview,0x090909,6);
             g.fill({preview.x,preview.y,preview.w,27},0x1b1b1b,5);
             g.icon("title-logo",{preview.x+4,preview.y,27,27},1,.72f);
-            g.text(L"Wybierz motyw i kolor akcentu",{preview.x+10,preview.y+preview.h*.21f,preview.w-20,42},k<.7f?20.f:26.f,0xe5e5e5,Center);
+            g.text(tr(L"Choose a theme and accent color"),{preview.x+10,preview.y+preview.h*.21f,preview.w-20,42},k<.7f?20.f:26.f,0xe5e5e5,Center);
             float spacing=min(155.f,preview.w/4);
             float sz=min(100.f,preview.h*.2f);
             for(int i=0;i<3;i++){
@@ -205,12 +205,12 @@
             g.fill({bar.x+95,bar.y+9,bar.w*.22f,15},accent,3,.32f);g.fill({bar.x+93+bar.w*.22f,bar.y+9,6,15},accent,3);
             colors({b.x+22,b.b()-91,min(711.f,b.w-315),56},true);
         }
-        if(!onboarding)button(A::Skip,{b.x+26,b.b()-77,120,34},L"Pomiń");
-        else button(A::WelcomeBack,{b.r()-269,b.b()-77,106,34},L"Wstecz");
+        if(!onboarding)button(A::Skip,{b.x+26,b.b()-77,120,34},tr(L"Skip"));
+        else button(A::WelcomeBack,{b.r()-269,b.b()-77,106,34},tr(L"Back"));
         Box next{b.r()-153,b.b()-77,116,34};
         hit(A::WelcomeNext,next);g.raw(next,accent,5);
-        bool prev=g.light;g.light=false;g.text(onboarding?L"Gotowe":L"Dalej",next,14,0x101010,Center,600);g.light=prev;
-        glyphButton(A::Skip,{b.r()-44,b.y+5,35,35},0xe711,L"Pomiń",14);
+        bool prev=g.light;g.light=false;g.text(onboarding?tr(L"Done"):tr(L"Next"),next,14,0x101010,Center,600);g.light=prev;
+        glyphButton(A::Skip,{b.r()-44,b.y+5,35,35},0xe711,tr(L"Skip"),14);
     }
     void paintDialog(Box b){
         auto& g=graphics();
@@ -230,21 +230,21 @@
                 g.text(prompt.detail,{b.x+20,b.y+108,b.w-40,26},13,0xaaa9a8);
                 dialogFooter(b,prompt.accept,true,A::Confirm);break;
             case Panel::Jump:
-                drawChrome(b,L"Przejdź do czasu");
-                g.text(L"Czas   ·   godziny, minuty, sekundy",{b.x+20,b.y+65,b.w-40,28},14,0xbebebe);
+                drawChrome(b,tr(L"Jump to time"));
+                g.text(tr(L"Time   ·   hours, minutes, seconds"),{b.x+20,b.y+65,b.w-40,28},14,0xbebebe);
                 editor(Field::Jump,{b.x+20,b.y+104,b.w-40,35},L"00:00:00",0xe823);
-                dialogFooter(b,L"Przejdź",duration>0);break;
+                dialogFooter(b,tr(L"Jump"),duration>0);break;
             case Panel::About:{
-                drawChrome(b,L"O programie");
+                drawChrome(b,tr(L"About"));
                 float k=b.h/472.f;
                 cone({b.cx()-39*k,b.y+73*k,78*k,92*k},accent);
                 g.text(L"Betterer Player",{b.x,b.y+180*k,b.w,36*k},24*k,0xf2f2f2,Center,600);
-                g.text(L"1.0   ·   libVLC "+engine.api.version(),{b.x,b.y+222*k,b.w,27*k},14,0xacacac,Center);
+                g.text(L"1.1.0   ·   libVLC "+engine.api.version(),{b.x,b.y+222*k,b.w,27*k},14,0xacacac,Center);
                 separator({b.x+43,b.y+271*k,b.w-86,1});
                 g.text(L"VLC Redesign   ·   Juxtopposed   ·   CC BY 4.0",{b.x,b.y+293*k,b.w,29*k},14,0xc6c6c6,Center);
-                g.text(L"ShockGlass   ·   Shock, tweak-ui i GPUI",{b.x,b.y+326*k,b.w,29*k},14,0xc6c6c6,Center);
-                g.text(L"Niezależny odtwarzacz korzystający z bibliotek VideoLAN.",{b.x,b.y+363*k,b.w,26*k},13,0x929292,Center);
-                button(A::ClosePanel,{b.cx()-60,b.b()-55,120,34},L"Zamknij",true);break;
+                g.text(tr(L"ShockGlass   ·   Shock, tweak-ui and GPUI"),{b.x,b.y+326*k,b.w,29*k},14,0xc6c6c6,Center);
+                g.text(tr(L"An independent player built with VideoLAN libraries."),{b.x,b.y+363*k,b.w,26*k},13,0x929292,Center);
+                button(A::ClosePanel,{b.cx()-60,b.b()-55,120,34},tr(L"Close"),true);break;
             }
             default:break;
         }
@@ -254,10 +254,10 @@
             case Panel::Browse:acceptBrowser();break;
             case Panel::Network:{
                 std::wistringstream stream(input(Field::URL).text);wstring line;vector<wstring> links;
-                if(!prefs[P::allowNetwork]){notify(L"Włącz strumienie w preferencjach.",true);return;}
+                if(!prefs[P::allowNetwork]){notify(tr(L"Enable network streams in Preferences."),true);return;}
                 while(std::getline(stream,line)){
                     line=trim(line);if(line.empty())continue;
-                    if(!streamURL(line)){notify(L"Sprawdź format adresu strumienia.",true);return;}
+                    if(!streamURL(line)){notify(tr(L"Check the stream address."),true);return;}
                     links.push_back(line);
                 }
                 if(links.empty())return;
@@ -267,7 +267,7 @@
                 break;
             }
             case Panel::Capture:
-                hidePanel(true);stopPlayback();queue.clear();queue.add({L"dshow://"});queue.items[0].name=L"Podgląd z kamery";playIndex(0,-1,false,false);break;
+                hidePanel(true);stopPlayback();queue.clear();queue.add({L"dshow://"});queue.items[0].name=tr(L"Camera preview");playIndex(0,-1,false,false);break;
             case Panel::Disc:{
                 if(optical.empty())return;
                 wstring url=discMode==0?L"dvd:///":discMode==1?L"bluray:///":L"cdda:///";
@@ -275,14 +275,14 @@
             }
             case Panel::Convert:
                 if(!exportJob.start(engine,convertInput,convertOutput,conversion))notify(exportJob.error,true);
-                else notify(L"Rozpoczęto konwersję.");break;
+                else notify(tr(L"Conversion started."));break;
             case Panel::Jump:{
                 auto raw=trim(input(Field::Jump).text);std::wistringstream parts(raw);wstring word;
                 i64 seconds=0;int n=0;
                 while(std::getline(parts,word,L':')){
-                    if(word.empty()||word.size()>6||word.find_first_not_of(L"0123456789")!=wstring::npos||++n>3){notify(L"Wpisz czas w formacie 00:00:00.",true);return;}
+                    if(word.empty()||word.size()>6||word.find_first_not_of(L"0123456789")!=wstring::npos||++n>3){notify(tr(L"Enter the time as 00:00:00."),true);return;}
                     int value=_wtoi(word.c_str());
-                    if(n>1&&value>59){notify(L"Minuty i sekundy mają zakres od 0 do 59.",true);return;}
+                    if(n>1&&value>59){notify(tr(L"Minutes and seconds must be between 0 and 59."),true);return;}
                     seconds=seconds*60+value;
                 }
                 if(n&&duration>0){seekTo(seconds*1000);hidePanel();}break;
@@ -295,15 +295,15 @@
                     else if(std::find(item.subtitles.begin(),item.subtitles.end(),row.subtitle)==item.subtitles.end())item.subtitles.push_back(row.subtitle);
                     ++added;
                 }
-                hidePanel();notify(L"Dopasowane pliki   ·   "+to_wstring(added));break;
+                hidePanel();notify(tr(L"Matched files   ·   ")+to_wstring(added));break;
             }
             case Panel::Playlist:{
                 auto name=trim(input(Field::PlaylistName).text);
-                if(name.empty()||name.find_first_of(L"<>:\"/\\|?*")!=wstring::npos||name.size()>160){notify(L"Podaj poprawną nazwę listy.",true);return;}
-                if(playlistFiles.empty()){notify(L"Dodaj przynajmniej jeden plik.",true);return;}
+                if(name.empty()||name.find_first_of(L"<>:\"/\\|?*")!=wstring::npos||name.size()>160){notify(tr(L"Enter a valid playlist name."),true);return;}
+                if(playlistFiles.empty()){notify(tr(L"Add at least one file."),true);return;}
                 auto dir=prefs.dir/L"Playlists";std::error_code ec;fs::create_directories(dir,ec);
-                if(ec||!saveList(dir/(name+L".m3u8"),playlistFiles)){notify(L"Nie można zapisać listy. Spróbuj innej nazwy.",true);return;}
-                hidePanel(true);if(!sideOpen)toggleSide(true);selectNav(Nav::Lists);notify(L"Zapisano listę.");break;
+                if(ec||!saveList(dir/(name+L".m3u8"),playlistFiles)){notify(tr(L"Could not save the playlist. Try another name."),true);return;}
+                hidePanel(true);if(!sideOpen)toggleSide(true);selectNav(Nav::Lists);notify(tr(L"Playlist saved."));break;
             }
             default:break;
         }

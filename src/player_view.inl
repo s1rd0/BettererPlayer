@@ -62,12 +62,12 @@
             g.fill(b,0x161616,9);
             g.glyph(0xe7ba,b.center(50,50).move(0,-55),34,accent);
             g.text(errorDetail,b.center(b.w-30,32).move(0,-3),16,0xd5d5d5,Center);
-            button({A::Browse,int(Purpose::Media)},b.center(165,36).move(0,54),L"Otwórz inny plik",true);return;
+            button({A::Browse,int(Purpose::Media)},b.center(165,36).move(0,54),tr(L"Open another file"),true);return;
         }
         if(!active()||!current()) {idle(b,!small);return;}
         if(!g.frame){
             if(!opening&&current()&&(current()->type==FileType::Sound||(!info.w&&info.channels)))audioView(b);
-            else {g.raw(b,0x090909);if(!small)g.text(L"Otwieranie…",b,15,0x9b9b9b,Center);}
+            else {g.raw(b,0x090909);if(!small)g.text(tr(L"Opening…"),b,15,0x9b9b9b,Center);}
             return;
         }
         auto dims=g.frame->GetPixelSize();
@@ -94,31 +94,31 @@
         auto& g=graphics();
         g.fill(b,0x1b1b1b);float y=b.y+6;
         g.icon("title-logo",{13,y,24,28});
-        hit(A::About,{8,y,33,28},L"O programie");
+        hit(A::About,{8,y,33,28},tr(L"About"));
         menuRoot={51,y,28,28};
         iconButton(A::ToggleMenu,menuRoot,"menu",L"Menu   ·   Alt + M",ui.panel==Panel::Menu);
-        iconButton(A::Sidebar,{89,y,28,28},"sidebar",L"Biblioteka   ·   Ctrl + B",sideOpen);
+        iconButton(A::Sidebar,{89,y,28,28},"sidebar",tr(L"Library   ·   Ctrl + B"),sideOpen);
         vertical({126,b.y+11,1,18});
         float fw=clamp(W*.32f-135,86.f,155.f);
         Box folder{137,y,max(30.f,fw),28};
-        float k=react(A::Folder,folder,L"Otwórz plik   ·   Ctrl + O");
+        float k=react(A::Folder,folder,tr(L"Open file   ·   Ctrl + O"));
         g.icon("folder",{137,y,28,28},1,1,k>0?blend(0x939393,0xffffff,k):0);
         auto parent=homeDir;
         if(current()&&!isURL(current()->path))parent=fs::path(current()->path).parent_path();
-        auto name=parent==knownVideo?L"Wideo":parent==knownMusic?L"Muzyka":parent.filename().wstring();
-        if(name.empty())name=L"Wideo";
+        auto name=parent==knownVideo?tr(L"Videos"):parent==knownMusic?tr(L"Music"):parent.filename().wstring();
+        if(name.empty())name=tr(L"Videos");
         g.text(name,{169,y,fw-36,28},14,blend(0x909090,0xe5e5e5,k));
         float tw=W-2*max(210.f,folder.r()+17);
         if(tw>60)g.text(fileTitle(),b.center(tw,32),14,0x989898,Center);
         float x=b.r()-150;
-        iconButton(A::Minimize,{x,y-1,36,30},"minimize",L"Minimalizuj");
-        iconButton(A::Maximize,{x+36,y-1,36,30},"maximize",fullscreen||(!offscreen&&IsZoomed(wnd))?L"Przywróć":L"Maksymalizuj");
-        iconButton(A::Fullscreen,{x+72,y-1,36,30},"fullscreen",L"Pełny ekran   ·   F",fullscreen);
-        iconButton(A::Close,{x+108,y-1,36,30},"close",L"Zamknij   ·   Alt + F4");
+        iconButton(A::Minimize,{x,y-1,36,30},"minimize",tr(L"Minimize"));
+        iconButton(A::Maximize,{x+36,y-1,36,30},"maximize",fullscreen||(!offscreen&&IsZoomed(wnd))?tr(L"Restore"):tr(L"Maximize"));
+        iconButton(A::Fullscreen,{x+72,y-1,36,30},"fullscreen",tr(L"Full screen   ·   F"),fullscreen);
+        iconButton(A::Close,{x+108,y-1,36,30},"close",tr(L"Close   ·   Alt + F4"));
     }
     void playButton(Box b) {
         auto& g=graphics();float h=hover(A::Play);
-        hit(A::Play,b,playing()?L"Pauza   ·   Spacja":L"Odtwórz   ·   Spacja");
+        hit(A::Play,b,playing()?tr(L"Pause   ·   Space"):tr(L"Play   ·   Space"));
         if(pressed.key.a==A::Play)b=b.pad(1);
         Color c=playing()?0x6a6a6a:accent;
         if(!h&&!pressed.key&&accent==0xd37918&&!g.light)g.icon(playing()?"pause":"play",b);
@@ -168,31 +168,31 @@
         auto& g=graphics();g.fill(b,0x1b1b1b);
         float y=b.cy()-14;bool narrow=W<820;
         float x=narrow?8.f:20.f;
-        iconButton(A::Prev,{x,y,30,28},"prev",L"Poprzedni   ·   P");x+=38;
+        iconButton(A::Prev,{x,y,30,28},"prev",tr(L"Previous   ·   P"));x+=38;
         playButton({x,y,54,28});x+=62;
-        iconButton(A::Next,{x,y,30,28},"next",L"Następny   ·   N");x+=narrow?36:50;
+        iconButton(A::Next,{x,y,30,28},"next",tr(L"Next   ·   N"));x+=narrow?36:50;
         float right=W-(narrow?8.f:20.f);
         queueRoot={right-30,b.cy()-16,30,32};
         float gap=narrow?35.f:42.f;
         gearRoot=queueRoot.move(-gap-8,0);tracksRoot=gearRoot.move(-gap,0);Box audio=tracksRoot.move(-gap,0);
-        iconButton(A::Queue,queueRoot,"playlist",L"Kolejka   ·   Ctrl + L",ui.panel==Panel::Queue);
-        iconButton(A::Gear,gearRoot,"settings",L"Szybkie ustawienia",ui.panel==Panel::Quick);
-        iconButton(A::Subtitles,tracksRoot,"subtitles",L"Napisy   ·   V",ui.panel==Panel::Tracks&&ui.tab==2);
-        iconButton(A::Sound,audio,"audio",L"Ścieżki dźwiękowe   ·   B",ui.panel==Panel::Tracks&&ui.tab==1);
+        iconButton(A::Queue,queueRoot,"playlist",tr(L"Queue   ·   Ctrl + L"),ui.panel==Panel::Queue);
+        iconButton(A::Gear,gearRoot,"settings",tr(L"Quick settings"),ui.panel==Panel::Quick);
+        iconButton(A::Subtitles,tracksRoot,"subtitles",tr(L"Subtitles   ·   V"),ui.panel==Panel::Tracks&&ui.tab==2);
+        iconButton(A::Sound,audio,"audio",tr(L"Audio tracks   ·   B"),ui.panel==Panel::Tracks&&ui.tab==1);
         right=audio.x-(narrow?10.f:20.f);
         if(W>=725){volumeBar({right-89,y,89,28});right-=97;}
-        iconButton(A::Mute,{right-24,y-1,24,30},prefs[P::mute]||!prefs[P::volume]?"mute":"unmute",L"Wyciszenie   ·   M",prefs[P::mute]);
+        iconButton(A::Mute,{right-24,y-1,24,30},prefs[P::mute]||!prefs[P::volume]?"mute":"unmute",tr(L"Mute   ·   M"),prefs[P::mute]);
         right-=narrow?30:44;
         bool hour=duration>=3600000||!narrow;
         float timeWidth=narrow&&!hour?42.f:68.f;
         Box start{x,y,timeWidth,28};
-        hit(A::Time,start,L"Przejdź do czasu   ·   Ctrl + T");
+        hit(A::Time,start,tr(L"Jump to time   ·   Ctrl + T"));
         g.text(timestamp(displayTime,hour),start,narrow?12.f:14.f,0x9b9b9b,Center);
         x+=timeWidth+8;
         if(right-x>150){
             auto label=(prefs[P::remaining]&&duration>0?L"−"+timestamp(max<i64>(0,duration-displayTime),hour):timestamp(duration,hour));
             Box end{right-timeWidth-5,y,timeWidth+6,28};
-            hit(A::Duration,end,L"Czas trwania lub pozostały czas");g.text(label,end,narrow?12.f:14.f,0x9b9b9b,Center);
+            hit(A::Duration,end,tr(L"Toggle duration and time remaining"));g.text(label,end,narrow?12.f:14.f,0x9b9b9b,Center);
             right=end.x-8;
         }
         seekBox={x,y-3,max(14.f,right-x),34};timeline(seekBox);
@@ -218,11 +218,11 @@
     void miniControls(Box b,bool external) {
         auto& g=graphics();g.raw(b,0,3,.44f);
         Box cross{b.x+4,b.y+4,29,29};
-        glyphButton(A::MiniClose,cross,0xe711,L"Zamknij miniodtwarzacz",13);
-        glyphButton(A::MiniMode,{b.r()-34,b.y+4,30,30},0xe8a7,external?L"Przywróć":L"Miniodtwarzacz",15);
-        iconButton(A::Prev,b.center(35,35).move(-60,0),"prev",L"Poprzedni");
+        glyphButton(A::MiniClose,cross,0xe711,tr(L"Close mini player"),13);
+        glyphButton(A::MiniMode,{b.r()-34,b.y+4,30,30},0xe8a7,external?tr(L"Restore"):tr(L"Mini player"),15);
+        iconButton(A::Prev,b.center(35,35).move(-60,0),"prev",tr(L"Previous"));
         playButton(b.center(54,28));
-        iconButton(A::Next,b.center(35,35).move(60,0),"next",L"Następny");
+        iconButton(A::Next,b.center(35,35).move(60,0),"next",tr(L"Next item"));
     }
     void paintMain(bool includeSide) {
         auto& g=graphics();g.clear(0x1b1b1b);
@@ -258,7 +258,7 @@
         g.fill({b.x,b.y,b.w,50},0x090909,12);
         g.fill({b.x,b.y+28,b.w,22},0x090909);
         g.text(title,{b.x+19,b.y,b.w-75,50},16,0xd8d8d8);
-        if(closeVisible)glyphButton(A::ClosePanel,{b.r()-42,b.y+8,34,34},0xe711,L"Zamknij   ·   Esc",15);
+        if(closeVisible)glyphButton(A::ClosePanel,{b.r()-42,b.y+8,34,34},0xe711,tr(L"Close   ·   Esc"),15);
         g.stroke(b,0x282828,12,.5f);
     }
     Box panelBounds(Panel p){
@@ -321,7 +321,7 @@
         W=g.area().w;H=g.area().h;dpi=g.dpi;
         clipBox=screen();clips.clear();hits.clear();animating=false;
         for(auto& s:scrolls)s.visible=false;
-        if(auto f=engine.frames.consume())g.upload(f->width,f->height,f->pitch,f->bytes);
+        if(auto f=engine.frames->consume())g.upload(f->width,f->height,f->pitch,f->bytes);
         barValue=smooth(barsMotion.at(now));
         if(barsMotion.running(now))animating=true;
         if(ui.closing&&!ui.motion.running(now)){ui={};choice.clear();}
@@ -333,16 +333,21 @@
         float t=hasPopup?ui.motion.at(now):sideMotion.at(now);
         bool reveal=(hasPopup||sideAnimated)&&t<1&&motion();
         if(reveal)animating=true;
-        g.begin(g.base);
+        // Most playback frames need no intermediate textures. The library
+        // keeps a copy of its last page for transitions between sections.
+        const bool direct=!overlay&&!showSide;
+        const bool flatPopup=hasPopup&&!reveal&&!choiceAnimated&&!tabMotion.running(now)&&!testMotion.running(now);
+        if(!direct)g.ensureLayers();
+        g.begin(direct?g.direct:flatPopup?g.over:g.base);
         disableHits=isModal(ui.panel);
         paintMain(showSide);
         disableHits=false;
         if(isModal(ui.panel))g.raw(screen(),0,0,(ui.panel==Panel::Onboard?.75f:.40f)*smooth(t));
         if(!overlay)drawFront();
-        g.end();
+        if(!flatPopup)g.end();
         std::optional<glass::Morph> lens;
         if(overlay){
-            g.overlay();
+            if(!flatPopup)g.overlay();
             if(hasPopup){
                 ui.rect=panelBounds(ui.panel);
                 drawPopup();
@@ -382,6 +387,6 @@
             if(glassEnabled())lens=glass::lens(testFrom,tabDest,9,t,dpi,g.viewport(),accent,prefs[P::glassPower]*.01f);
             animating=true;
         }
-        g.compose(overlay,lens?&*lens:nullptr,overlay?smooth(t):1.f);
+        if(!direct)g.compose(overlay,lens?&*lens:nullptr,overlay?smooth(t):1.f);
         g.present();lastRender=now;++redraws;
     }

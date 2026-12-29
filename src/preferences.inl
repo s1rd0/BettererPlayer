@@ -3,31 +3,32 @@
         RowType type;wstring name;P key=P::count;Key action{};wstring unit{};int step=1;
     };
     static wstring pageTitle(Page p) {
-        static constexpr const wchar_t* names[]={L"Ogólne",L"Interfejs",L"ShockGlass",L"Prywatność",L"Sterowanie",L"Odtwarzanie",
-            L"Obraz",L"Dźwięk",L"Napisy",L"Biblioteka",L"Sieć",L"Wydajność",L"Narzędzia",L"O programie"};
+        const wchar_t* names[]={tr(L"General"),tr(L"Interface"),L"ShockGlass",tr(L"Privacy"),tr(L"Controls"),tr(L"Playback"),
+            tr(L"Video"),tr(L"Audio"),tr(L"Subtitles"),tr(L"Library"),tr(L"Network"),tr(L"Performance"),tr(L"Tools"),tr(L"About")};
         return names[clamp(int(p),0,int(Page::About))];
     }
     static wstring profileLabel(int i){
-        static const wchar_t* names[]={L"Filmy",L"Seriale",L"Muzyka",L"Praca"};
+        const wchar_t* names[]={tr(L"Movies"),tr(L"TV shows"),tr(L"Music"),tr(L"Work")};
         return names[clamp(i,0,3)];
     }
     static vector<wstring> optionNames(P p){
         switch(p) {
-            case P::motion:return {L"Bez animacji",L"Przenikanie",L"ShockGlass"};
-            case P::theme:return {L"Ciemny",L"Jasny",L"Systemowy"};
-            case P::profile:return {L"Filmy",L"Seriale",L"Muzyka",L"Praca"};
-            case P::fit:return {L"Oryginalne proporcje",L"Wypełnij i przytnij",L"16:9",L"4:3",L"Rozciągnij"};
+            case P::motion:return {tr(L"No animation"),tr(L"Fade"),L"ShockGlass"};
+            case P::language:return {tr(L"Follow Windows"),L"English",L"Polski"};
+            case P::theme:return {tr(L"Dark"),tr(L"Light"),tr(L"System")};
+            case P::profile:return {tr(L"Movies"),tr(L"TV shows"),tr(L"Music"),tr(L"Work")};
+            case P::fit:return {tr(L"Original aspect ratio"),tr(L"Fill and crop"),L"16:9",L"4:3",tr(L"Stretch")};
             case P::rotate:return {L"0°",L"90°",L"180°",L"270°"};
-            case P::flip:return {L"Brak",L"Poziome",L"Pionowe"};
-            case P::repeat:return {L"Wyłączone",L"Cała kolejka",L"Bieżący plik"};
-            case P::wheel:return {L"Wyłączone",L"Głośność",L"Przewijanie"};
-            case P::sideRight:return {L"Po lewej",L"Po prawej"};
-            case P::subLang:case P::audioLang:return {L"Automatyczny",L"Polski",L"Angielski",L"Niemiecki",L"Francuski"};
-            case P::subColor:return {L"Biały",L"Żółty",L"Błękitny",L"Zielony",L"Łososiowy"};
-            case P::subSize:return {L"Bardzo małe",L"Małe",L"Normalne",L"Duże",L"Bardzo duże"};
-            case P::subOutline:return {L"Brak",L"Cienki",L"Normalny",L"Gruby"};
-            case P::subEncoding:return {L"Automatyczne",L"UTF-8",L"Windows-1250",L"ISO-8859-2"};
-            case P::soundChannel:return {L"Stereo",L"Odwrócone stereo",L"Lewy kanał",L"Prawy kanał",L"Dolby Surround"};
+            case P::flip:return {tr(L"None"),tr(L"Horizontal"),tr(L"Vertical")};
+            case P::repeat:return {tr(L"Disabled"),tr(L"Entire queue"),tr(L"Current file")};
+            case P::wheel:return {tr(L"Disabled"),tr(L"Volume"),tr(L"Seek")};
+            case P::sideRight:return {tr(L"Left"),tr(L"Right")};
+            case P::subLang:case P::audioLang:return {tr(L"Auto"),tr(L"Polish"),tr(L"English"),tr(L"German"),tr(L"French")};
+            case P::subColor:return {tr(L"White"),tr(L"Yellow"),tr(L"Light blue"),tr(L"Green"),tr(L"Salmon")};
+            case P::subSize:return {tr(L"Very small"),tr(L"Small"),tr(L"Normal"),tr(L"Large"),tr(L"Very large")};
+            case P::subOutline:return {tr(L"None"),tr(L"Thin"),tr(L"Medium"),tr(L"Thick")};
+            case P::subEncoding:return {tr(L"Automatic"),L"UTF-8",L"Windows-1250",L"ISO-8859-2"};
+            case P::soundChannel:return {L"Stereo",tr(L"Reverse stereo"),tr(L"Left channel"),tr(L"Right channel"),L"Dolby Surround"};
             default:return {};
         }
     }
@@ -45,174 +46,175 @@
         auto action=[&](Key key,wstring s){rows.push_back({R::Action,std::move(s),P::count,key});};
         switch(p) {
             case Page::General:
-                heading(L"Wygląd");
-                rows.push_back({R::Theme,L"Motyw",P::theme});
-                rows.push_back({R::Colors,L"Kolor akcentu",P::accent});
-                select(P::profile,L"Profil odtwarzania");
-                heading(L"Uruchamianie");
-                toggleRow(P::rememberSize,L"Zapamiętaj rozmiar i stan okna");
-                toggleRow(P::autoplay,L"Odtwarzaj po otwarciu pliku");
-                toggleRow(P::fullStart,L"Rozpoczynaj na pełnym ekranie");
-                heading(L"Odtwarzacz");
-                action({A::Preferences,int(Page::Glass)},L"Dostosuj animacje ShockGlass");
-                action(A::Hotkeys,L"Skróty klawiaturowe");
-                action({A::Show,int(Panel::Onboard)},L"Pokaż ekran powitalny");
-                action(A::ResetSettings,L"Przywróć ustawienia domyślne");
+                heading(tr(L"Appearance"));
+                rows.push_back({R::Theme,tr(L"Theme"),P::theme});
+                rows.push_back({R::Colors,tr(L"Accent color"),P::accent});
+                select(P::language,tr(L"Interface language"));
+                select(P::profile,tr(L"Playback profile"));
+                heading(tr(L"Startup"));
+                toggleRow(P::rememberSize,tr(L"Remember window size and state"));
+                toggleRow(P::autoplay,tr(L"Play files when opened"));
+                toggleRow(P::fullStart,tr(L"Start in full screen"));
+                heading(tr(L"Player"));
+                action({A::Preferences,int(Page::Glass)},tr(L"Customize ShockGlass"));
+                action(A::Hotkeys,tr(L"Keyboard shortcuts"));
+                action({A::Show,int(Panel::Onboard)},tr(L"Show welcome screen"));
+                action(A::ResetSettings,tr(L"Reset to defaults"));
                 break;
             case Page::Interface:
-                heading(L"Okno");
-                toggleRow(P::alwaysTop,L"Zawsze na wierzchu");
-                toggleRow(P::pauseMin,L"Wstrzymaj po zminimalizowaniu");
-                toggleRow(P::showExt,L"Pokazuj rozszerzenie w tytule");
-                select(P::sideRight,L"Pasek biblioteki");
-                adjust(P::uiScale,L"Skala interfejsu",L"%",5);
-                heading(L"Sterowanie odtwarzaniem");
-                toggleRow(P::idleBars,L"Ukrywaj paski także w oknie");
-                adjust(P::hideTime,L"Ukryj po",L" s");
-                toggleRow(P::osd,L"Komunikaty na obrazie");
-                toggleRow(P::hints,L"Podpowiedzi pod kursorem");
-                toggleRow(P::contrast,L"Wyższy kontrast");
-                action(A::MiniMode,L"Przełącz miniodtwarzacz");
+                heading(tr(L"Window"));
+                toggleRow(P::alwaysTop,tr(L"Always on top"));
+                toggleRow(P::pauseMin,tr(L"Pause when minimized"));
+                toggleRow(P::showExt,tr(L"Show file extension in title"));
+                select(P::sideRight,tr(L"Library position"));
+                adjust(P::uiScale,tr(L"Interface scale"),L"%",5);
+                heading(tr(L"Playback controls"));
+                toggleRow(P::idleBars,tr(L"Auto-hide controls in windowed mode"));
+                adjust(P::hideTime,tr(L"Hide after"),L" s");
+                toggleRow(P::osd,tr(L"On-screen messages"));
+                toggleRow(P::hints,tr(L"Tooltips"));
+                toggleRow(P::contrast,tr(L"Higher contrast"));
+                action(A::MiniMode,tr(L"Toggle mini player"));
                 break;
             case Page::Glass:
-                heading(L"Animacje");
-                select(P::motion,L"Przejścia okien i paneli");
-                adjust(P::glassPower,L"Siła załamania światła",L"%",5);
-                adjust(P::motionTime,L"Czas trwania przejścia",L"%",5);
-                toggleRow(P::sheen,L"Połysk suwaków i przełączników");
-                rows.push_back({R::Colors,L"Kolor akcentu",P::accent});
-                note(systemAllowsMotion?L"Przy 100% otwarcie panelu trwa 400 ms, a zmiana widoku 418 ms.":L"Animacje zostały wyłączone w ustawieniach systemu Windows.");
-                heading(L"Podgląd");
-                rows.push_back({R::Preview,L"Wypróbuj ShockGlass"});
-                action(A::ResetAppearance,L"Przywróć domyślny wygląd");
+                heading(tr(L"Animations"));
+                select(P::motion,tr(L"Window and panel transitions"));
+                adjust(P::glassPower,tr(L"Refraction strength"),L"%",5);
+                adjust(P::motionTime,tr(L"Transition duration"),L"%",5);
+                toggleRow(P::sheen,tr(L"Highlight sliders and switches"));
+                rows.push_back({R::Colors,tr(L"Accent color"),P::accent});
+                note(systemAllowsMotion?tr(L"At 100%, panels open in 400 ms and views switch in 418 ms."):tr(L"Animations are disabled in Windows settings."));
+                heading(tr(L"Preview"));
+                rows.push_back({R::Preview,tr(L"Try ShockGlass")});
+                action(A::ResetAppearance,tr(L"Restore default appearance"));
                 break;
             case Page::Privacy:
-                heading(L"Dane na tym komputerze");
-                toggleRow(P::recent,L"Zapisuj ostatnio otwierane pliki");
-                adjust(P::historySize,L"Liczba plików w historii",L"",5);
-                toggleRow(P::resume,L"Zapamiętuj pozycję w filmach");
-                toggleRow(P::restoreQueue,L"Przywracaj kolejkę plików lokalnych");
-                note(L"Adresy strumieni nie trafiają do historii ani do automatycznego zapisu.");
-                action(A::ClearHistory,L"Wyczyść historię i zapamiętane pozycje");
+                heading(tr(L"Data on this computer"));
+                toggleRow(P::recent,tr(L"Remember recently opened files"));
+                adjust(P::historySize,tr(L"History size"),L"",5);
+                toggleRow(P::resume,tr(L"Remember playback positions"));
+                toggleRow(P::restoreQueue,tr(L"Restore the local file queue"));
+                note(tr(L"Stream addresses are excluded from history and autosave."));
+                action(A::ClearHistory,tr(L"Clear history and playback positions"));
                 break;
             case Page::Controls:
-                heading(L"Mysz i klawiatura");
-                toggleRow(P::clickPause,L"Kliknięcie obrazu przełącza pauzę");
-                toggleRow(P::dblFull,L"Dwuklik przełącza pełny ekran");
-                select(P::wheel,L"Rolka myszy");
-                toggleRow(P::wheelInvert,L"Odwróć kierunek rolki");
-                adjust(P::skip,L"Skok odtwarzania",L" s");
-                adjust(P::volumeStep,L"Zmiana głośności");
-                toggleRow(P::shortcuts,L"Włącz skróty klawiaturowe");
-                action(A::Hotkeys,L"Edytuj skróty klawiaturowe");
+                heading(tr(L"Mouse and keyboard"));
+                toggleRow(P::clickPause,tr(L"Click video to play or pause"));
+                toggleRow(P::dblFull,tr(L"Double-click for full screen"));
+                select(P::wheel,tr(L"Mouse wheel"));
+                toggleRow(P::wheelInvert,tr(L"Reverse mouse wheel"));
+                adjust(P::skip,tr(L"Seek step"),L" s");
+                adjust(P::volumeStep,tr(L"Volume step"));
+                toggleRow(P::shortcuts,tr(L"Enable keyboard shortcuts"));
+                action(A::Hotkeys,tr(L"Edit keyboard shortcuts"));
                 break;
             case Page::Playback:
-                heading(L"Odtwarzanie");
-                adjust(P::speed,L"Prędkość",L"×",5);
-                toggleRow(P::autoplay,L"Start po otwarciu");
-                toggleRow(P::stopLast,L"Zatrzymaj po każdym pliku");
-                select(P::repeat,L"Powtarzanie");
-                toggleRow(P::shuffle,L"Kolejność losowa");
-                adjust(P::skip,L"Skok w czasie",L" s");
-                heading(L"Pętla A–B");
-                action(A::IntervalA,aTime>=0?L"Początek A   "+timestamp(aTime):L"Ustaw początek A");
-                action(A::IntervalB,bTime>0?L"Koniec B   "+timestamp(bTime):L"Ustaw koniec B");
-                action(A::IntervalClear,L"Wyłącz pętlę A–B");
-                heading(L"Czas");
-                action(A::ChooseSleep,sleepUntil>0?L"Zatrzymaj za "+to_wstring(int(std::ceil((sleepUntil-now)/60000)))+L" min":L"Wyłącznik czasowy");
-                action({A::Show,int(Panel::Jump)},L"Przejdź do czasu…");
-                if(!brief)action(A::Info,L"Informacje o multimediach");
+                heading(tr(L"Playback"));
+                adjust(P::speed,tr(L"Speed"),L"×",5);
+                toggleRow(P::autoplay,tr(L"Play on open"));
+                toggleRow(P::stopLast,tr(L"Stop after each file"));
+                select(P::repeat,tr(L"Repeat"));
+                toggleRow(P::shuffle,tr(L"Shuffle playback"));
+                adjust(P::skip,tr(L"Skip interval"),L" s");
+                heading(tr(L"A-B loop"));
+                action(A::IntervalA,aTime>=0?tr(L"Start A   ")+timestamp(aTime):tr(L"Set start A"));
+                action(A::IntervalB,bTime>0?tr(L"End B   ")+timestamp(bTime):tr(L"Set end B"));
+                action(A::IntervalClear,tr(L"Clear A-B loop"));
+                heading(tr(L"Time"));
+                action(A::ChooseSleep,sleepUntil>0?tr(L"Stop in ")+to_wstring(int(std::ceil((sleepUntil-now)/60000)))+L" min":tr(L"Sleep timer"));
+                action({A::Show,int(Panel::Jump)},tr(L"Jump to time…"));
+                if(!brief)action(A::Info,tr(L"Media information"));
                 break;
             case Page::Video:
-                heading(L"Obraz");
-                select(P::flip,L"Odbicie");
-                select(P::rotate,L"Obrót");
-                adjust(P::zoom,L"Powiększenie",L"%",5);
-                select(P::fit,L"Proporcje");
-                toggleRow(P::deinterlace,L"Usuń przeplot");
-                heading(L"Filtry obrazu");
-                adjust(P::bright,L"Jasność");adjust(P::contrastVideo,L"Kontrast");adjust(P::saturation,L"Nasycenie");adjust(P::gamma,L"Gamma");
-                action(A::ResetVideo,L"Przywróć obraz");
-                action(A::Snapshot,L"Zapisz klatkę jako PNG…");break;
+                heading(tr(L"Video"));
+                select(P::flip,tr(L"Flip"));
+                select(P::rotate,tr(L"Rotation"));
+                adjust(P::zoom,tr(L"Zoom"),L"%",5);
+                select(P::fit,tr(L"Aspect ratio"));
+                toggleRow(P::deinterlace,tr(L"Deinterlace"));
+                heading(tr(L"Video filters"));
+                adjust(P::bright,tr(L"Brightness"));adjust(P::contrastVideo,tr(L"Contrast"));adjust(P::saturation,tr(L"Saturation"));adjust(P::gamma,L"Gamma");
+                action(A::ResetVideo,tr(L"Reset video"));
+                action(A::Snapshot,tr(L"Save snapshot as PNG…"));break;
             case Page::Sound:
-                heading(L"Dźwięk");
-                select(P::audioLang,L"Język ścieżki");
-                select(P::soundChannel,L"Tryb stereo");
-                toggleRow(P::boost,L"Głośność do 200%");
-                toggleRow(P::rememberVolume,L"Pamiętaj głośność");
-                adjust(P::startVolume,L"Głośność początkowa");
-                heading(L"Synchronizacja");
-                rows.push_back({R::Delay,L"Opóźnienie dźwięku",P::audioDelay});
-                adjust(P::audioDelay,L"Przesunięcie",L" ms",50);
-                heading(L"Korektor");
-                toggleRow(P::eqOn,L"Korektor graficzny");
-                rows.push_back({R::Eq,L"Korektor graficzny"});
-                action(A::ResetAudio,L"Przywróć ustawienia dźwięku");
+                heading(tr(L"Audio"));
+                select(P::audioLang,tr(L"Audio language"));
+                select(P::soundChannel,tr(L"Stereo mode"));
+                toggleRow(P::boost,tr(L"Allow volume up to 200%"));
+                toggleRow(P::rememberVolume,tr(L"Remember volume"));
+                adjust(P::startVolume,tr(L"Startup volume"));
+                heading(tr(L"Synchronization"));
+                rows.push_back({R::Delay,tr(L"Audio delay"),P::audioDelay});
+                adjust(P::audioDelay,tr(L"Offset"),L" ms",50);
+                heading(tr(L"Equalizer"));
+                toggleRow(P::eqOn,tr(L"Graphic equalizer"));
+                rows.push_back({R::Eq,tr(L"Graphic equalizer")});
+                action(A::ResetAudio,tr(L"Reset audio settings"));
                 break;
             case Page::Subs:
-                heading(L"Napisy");
-                toggleRow(P::subEnabled,L"Pokazuj napisy");
-                toggleRow(P::subAuto,L"Wykrywaj plik obok filmu");
-                select(P::subLang,L"Język napisów");
-                select(P::subEncoding,L"Kodowanie");
-                action(A::AddSub,L"Dodaj plik napisów…");
-                action(A::StartMatch,L"Dopasuj do kolejki…");
-                heading(L"Synchronizacja");
-                rows.push_back({R::Delay,L"Opóźnienie napisów",P::subDelay});
-                adjust(P::subDelay,L"Przesunięcie",L" ms",50);
-                heading(L"Wygląd tekstu");
-                select(P::subSize,L"Rozmiar");select(P::subColor,L"Kolor");select(P::subOutline,L"Obrys");
-                adjust(P::subOpacity,L"Krycie tekstu");adjust(P::subBack,L"Krycie tła");
-                toggleRow(P::subBold,L"Pogrubienie");
-                adjust(P::subPosition,L"Margines dolny",L" px",5);
-                note(L"Styl i język obowiązują po otwarciu pliku.");
-                action(A::Reload,L"Zastosuj do bieżącego pliku");
-                action(A::ResetSubs,L"Przywróć styl napisów");
+                heading(tr(L"Subtitles"));
+                toggleRow(P::subEnabled,tr(L"Show subtitles"));
+                toggleRow(P::subAuto,tr(L"Detect nearby subtitle files"));
+                select(P::subLang,tr(L"Subtitle language"));
+                select(P::subEncoding,tr(L"Encoding"));
+                action(A::AddSub,tr(L"Add subtitle file…"));
+                action(A::StartMatch,tr(L"Match to queue…"));
+                heading(tr(L"Synchronization"));
+                rows.push_back({R::Delay,tr(L"Subtitle delay"),P::subDelay});
+                adjust(P::subDelay,tr(L"Offset"),L" ms",50);
+                heading(tr(L"Text appearance"));
+                select(P::subSize,tr(L"Size"));select(P::subColor,tr(L"Color"));select(P::subOutline,tr(L"Outline"));
+                adjust(P::subOpacity,tr(L"Text opacity"));adjust(P::subBack,tr(L"Background opacity"));
+                toggleRow(P::subBold,tr(L"Bold"));
+                adjust(P::subPosition,tr(L"Bottom margin"),L" px",5);
+                note(tr(L"Style and language apply when you open a file."));
+                action(A::Reload,tr(L"Apply to current file"));
+                action(A::ResetSubs,tr(L"Reset subtitle style"));
                 break;
             case Page::Library:
-                heading(L"Foldery");
-                action({A::SetRoot,0},L"Wideo    "+homeDir.wstring());
-                action({A::SetRoot,1},L"Muzyka    "+(prefs.directories.size()>1?prefs.directories[1]:knownMusic.wstring()));
-                toggleRow(P::subFolders,L"Uwzględnij podfoldery");
-                toggleRow(P::thumbnails,L"Miniatury w bibliotece");
-                toggleRow(P::timelinePreview,L"Podgląd na osi czasu");
-                heading(L"Kolejka");
-                toggleRow(P::queueNumbers,L"Numeruj pozycje");
-                action(A::LoadPlaylist,L"Wczytaj listę…");action(A::SavePlaylist,L"Zapisz listę…");
-                action(A::ClearLibrary,L"Wyczyść ulubione");
+                heading(tr(L"Folders"));
+                action({A::SetRoot,0},tr(L"Videos    ")+homeDir.wstring());
+                action({A::SetRoot,1},tr(L"Music    ")+(prefs.directories.size()>1?prefs.directories[1]:knownMusic.wstring()));
+                toggleRow(P::subFolders,tr(L"Include subfolders"));
+                toggleRow(P::thumbnails,tr(L"Library thumbnails"));
+                toggleRow(P::timelinePreview,tr(L"Timeline preview"));
+                heading(tr(L"Queue"));
+                toggleRow(P::queueNumbers,tr(L"Number queue items"));
+                action(A::LoadPlaylist,tr(L"Load playlist…"));action(A::SavePlaylist,tr(L"Save playlist…"));
+                action(A::ClearLibrary,tr(L"Clear favorites"));
                 break;
             case Page::Network:
-                heading(L"Strumienie sieciowe");
-                toggleRow(P::allowNetwork,L"Otwieraj adresy strumieni");
-                adjust(P::networkCache,L"Bufor sieciowy",L" ms",100);
-                note(L"Nowy rozmiar bufora obowiązuje przy następnym otwarciu.");
-                action({A::Show,int(Panel::Network)},L"Otwórz strumień…");break;
+                heading(tr(L"Network streams"));
+                toggleRow(P::allowNetwork,tr(L"Allow stream addresses"));
+                adjust(P::networkCache,tr(L"Network buffer"),L" ms",100);
+                note(tr(L"The new buffer size applies the next time you open a file."));
+                action({A::Show,int(Panel::Network)},tr(L"Open stream…"));break;
             case Page::Performance:
-                heading(L"Dekodowanie i bufor");
-                toggleRow(P::hwDecode,L"Dekoduj sprzętowo przy wyłączonych napisach");
-                note(L"Przy włączonych napisach obraz dekoduje procesor, a interfejs renderuje GPU.");
-                toggleRow(P::dropLate,L"Pomijaj spóźnione klatki");
-                adjust(P::fileCache,L"Bufor plików lokalnych",L" ms",50);
-                note(L"Nowe ustawienia dekodera obowiązują przy otwarciu pliku.");
-                action(A::Reload,L"Otwórz ponownie bieżący materiał");
-                heading(L"Diagnostyka");
-                note(graphics().software?L"Interfejs działa z programowym rendererem WARP.":L"Interfejs i ShockGlass korzystają z Direct3D 11.");
-                action(A::Info,L"Pokaż parametry i statystyki");
+                heading(tr(L"Decoding and buffering"));
+                toggleRow(P::hwDecode,tr(L"Use hardware decoding with subtitles off"));
+                note(tr(L"With subtitles on, the CPU decodes video and the GPU draws the interface."));
+                toggleRow(P::dropLate,tr(L"Skip late frames"));
+                adjust(P::fileCache,tr(L"Local file buffer"),L" ms",50);
+                note(tr(L"Decoder settings apply when you open a file."));
+                action(A::Reload,tr(L"Reopen current media"));
+                heading(tr(L"Diagnostics"));
+                note(graphics().software?tr(L"The interface uses the WARP software renderer."):tr(L"The interface and ShockGlass use Direct3D 11."));
+                action(A::Info,tr(L"Show media information and statistics"));
                 break;
             case Page::Tools:
-                heading(L"Narzędzia");
-                action({A::Show,int(Panel::Convert)},L"Konwertuj plik…");
-                action({A::Show,int(Panel::Capture)},L"Podgląd z urządzenia…");
-                action(A::Snapshot,L"Zapisz klatkę jako PNG…");
-                action(A::Info,L"Informacje o multimediach");
-                action(A::MiniMode,L"Miniodtwarzacz");
+                heading(tr(L"Tools"));
+                action({A::Show,int(Panel::Convert)},tr(L"Convert file…"));
+                action({A::Show,int(Panel::Capture)},tr(L"Preview capture device…"));
+                action(A::Snapshot,tr(L"Save snapshot as PNG…"));
+                action(A::Info,tr(L"Media information"));
+                action(A::MiniMode,tr(L"Mini player"));
                 break;
             case Page::About:
-                heading(L"Betterer Player 1.0");
-                note(L"Silnik  ·  libVLC "+engine.api.version());
-                note(L"Projekt  ·  VLC Redesign, Juxtopposed");
-                note(L"Animacje  ·  ShockGlass, Direct3D 11");
-                action(A::About,L"O programie i licencjach");
+                heading(L"Betterer Player 1.1.0");
+                note(tr(L"Engine  ·  libVLC ")+engine.api.version());
+                note(tr(L"Design  ·  VLC Redesign, Juxtopposed"));
+                note(tr(L"Animations  ·  ShockGlass, Direct3D 11"));
+                action(A::About,tr(L"About and licenses"));
                 break;
         }
         return rows;
@@ -248,7 +250,7 @@
     }
     void equalizer(Box b,bool small){
         auto& g=graphics();
-        combo(A::ChoosePreset,{b.x,b.y+3,b.w,34},eqPreset>=0&&eqPreset<int(engine.presets.size())?engine.presets[eqPreset]:L"Ustawienia własne");
+        combo(A::ChoosePreset,{b.x,b.y+3,b.w,34},eqPreset>=0&&eqPreset<int(engine.presets.size())?engine.presets[eqPreset]:tr(L"Custom settings"));
         float w=b.w/11;
         for(int i=0;i<11;++i){
             int db=i==0?prefs[P::eqGain]:prefs.eq[i-1];
@@ -327,7 +329,7 @@
                 case RowType::Preview:{
                     g.fill(r.pad(0,4),0x171717,8);
                     Box buttonBox{r.x+16,r.cy()-18,min(174.f,r.w*.46f),36};
-                    button(A::TestGlass,buttonBox,L"Wypróbuj efekt",true);
+                    button(A::TestGlass,buttonBox,tr(L"Try effect"),true);
                     testFrom=buttonBox;
                     auto b2=Box{buttonBox.r()+12,r.y+16,r.r()-buttonBox.r()-26,r.h-32};
                     tabDest=b2;
@@ -346,10 +348,10 @@
     void demoPanel(Box b){
         auto& g=graphics();g.shadow(b,9,.5f);g.fill(b,0x0b0b0b,9);g.stroke(b,0x303030,9);
         g.glyph(0xe7f0,{b.x+12,b.y+10,32,28},17,accent);
-        g.text(L"Napisy",{b.x+47,b.y+10,b.w-57,28},14,0xd1d1d1);
+        g.text(tr(L"Subtitles"),{b.x+47,b.y+10,b.w-57,28},14,0xd1d1d1);
         g.checkmark({b.x+12,b.y+49,32,31},accent);
-        g.text(L"Polski",{b.x+47,b.y+49,b.w-57,31},14,0xcacaca);
-        g.text(L"Angielski",{b.x+47,b.y+82,b.w-57,30},14,0x8a8a8a);
+        g.text(tr(L"Polish"),{b.x+47,b.y+49,b.w-57,31},14,0xcacaca);
+        g.text(tr(L"English"),{b.x+47,b.y+82,b.w-57,30},14,0x8a8a8a);
     }
     void paintPreferences(Box b) {
         auto& g=graphics();g.shadow(b,12);
@@ -359,17 +361,17 @@
         Box pane{b.x+7,b.y+57,navW,b.h-64};
         g.fill(pane,0x191919,6);
         Box search{b.x+7,b.y+8,navW,34};
-        editor(Field::PrefSearch,search,L"Szukaj",0xe721);
+        editor(Field::PrefSearch,search,tr(L"Search"),0xe721);
         wstring query=lower(trim(input(Field::PrefSearch).text));
         Box header{pane.r()+32,b.y,b.r()-pane.r()-95,50};
-        g.text(query.empty()?L"Preferencje   /   "+pageTitle(page):L"Wyniki wyszukiwania",header,16,0xcfcfcf);
-        glyphButton(A::ClosePanel,{b.r()-47,b.y+7,36,36},0xe711,L"Zamknij   ·   Esc",15);
+        g.text(query.empty()?tr(L"Preferences   /   ")+pageTitle(page):tr(L"Search results"),header,16,0xcfcfcf);
+        glyphButton(A::ClosePanel,{b.r()-47,b.y+7,36,36},0xe711,tr(L"Close   ·   Esc"),15);
         std::array<wchar_t,14> symbols={0xe9e9,0xe7c9,0xe91b,0xea18,0xe765,0xe768,0xe8b2,0xe767,0xe7f0,0xe8b7,0xe968,0xe9d9,0xe90f,0xe946};
         float y=beginScroll(Scroll::Left,pane.pad(3,5),14*46+3*39+12);
         vector<PrefRow> results;
         for(int i=0;i<=int(Page::About);++i){
             if(i==0||i==5||i==10){
-                const wchar_t* name=i==0?L"Aplikacja":i==5?L"Multimedia":L"System";
+                const wchar_t* name=i==0?tr(L"Application"):i==5?tr(L"Media"):L"System";
                 g.text(name,{pane.x+17,y,pane.w-32,39},13,0x898989);y+=39;
             }
             Box item{pane.x+5,y+2,pane.w-10,41};y+=46;
@@ -393,17 +395,17 @@
         endScroll(Scroll::Left);
         Box area{pane.r()+6,b.y+51,b.r()-pane.r()-7,b.h-54};
         if(query.empty())settingsBody(area,settingsRows(page),area.w<540);
-        else if(results.empty())g.text(L"Brak pasujących ustawień",area,15,0x949494,Center);
+        else if(results.empty())g.text(tr(L"No matching settings"),area,15,0x949494,Center);
         else settingsBody(area,results,area.w<540);
         g.stroke(b,0x292929,12,.55f);
     }
     void paintQuick(Box b){
-        tabs({b.x+6,b.y,b.w-12,50},{L"Odtwarzanie",L"Obraz",L"Dźwięk",L"Napisy"},ui.tab,{0,0xe8b2,0xe767,0xe7f0});
+        tabs({b.x+6,b.y,b.w-12,50},{tr(L"Playback"),tr(L"Video"),tr(L"Audio"),tr(L"Subtitles")},ui.tab,{0,0xe8b2,0xe767,0xe7f0});
         auto p=Page(int(Page::Playback)+ui.tab);
         settingsBody({b.x,b.y+51,b.w,b.h-167},settingsRows(p,true),true);
         separator({b.x+1,b.b()-111,b.w-2,1});
-        combo(A::Profile,{b.x+20,b.b()-96,b.w-40,37},L"Profil   ·   "+profileLabel(prefs[P::profile]));
-        button({A::Preferences,int(p)},{b.x+20,b.b()-48,b.w-40,32},L"Otwórz pełne preferencje",false,true,0xe713);
+        combo(A::Profile,{b.x+20,b.b()-96,b.w-40,37},tr(L"Profile   ·   ")+profileLabel(prefs[P::profile]));
+        button({A::Preferences,int(p)},{b.x+20,b.b()-48,b.w-40,32},tr(L"Open all preferences"),false,true,0xe713);
     }
     void resetRange(std::initializer_list<P> list){
         for(P key:list)prefs.set(key,Settings::range(key).def);dirty();
@@ -421,7 +423,7 @@
         prefs.set(P::eqOn,0);
         if(idx==2&&engine.presets.size()>1){eqPreset=1;engine.preset(eqPreset,prefs);}
         engine.eq(prefs);engine.rate(prefs[P::speed]);pinWindow();
-        notify(L"Profil   ·   "+profileLabel(idx));dirty();
+        notify(tr(L"Profile   ·   ")+profileLabel(idx));dirty();
     }
     void changeSetting(P p,int value,bool commit=true) {
         if(p==P::count)return;
@@ -431,12 +433,13 @@
             auto& m=toggles[(size_t)p];if(!m.running(now))m.direct(float(prev));m.toward(float(v),now,ms(190));
         }
         switch(p) {
+            case P::language:applyLanguage();break;
             case P::profile:applyProfile(v);break;
             case P::volume:changeVolume(v);break;
             case P::boost:if(!v&&prefs[P::volume]>100)changeVolume(100);break;
-            case P::mute:engine.volume(prefs);notify(v?L"Wyciszono":L"Dźwięk włączony",false,1100);break;
+            case P::mute:engine.volume(prefs);notify(v?tr(L"Muted"):tr(L"Sound on"),false,1100);break;
             case P::speed:
-                if(!engine.rate(v)&&active()){prefs.set(p,prev);notify(L"Nie można zmienić prędkości.",true);}
+                if(!engine.rate(v)&&active()){prefs.set(p,prev);notify(tr(L"Could not change speed."),true);}
                 break;
             case P::subDelay:case P::audioDelay:engine.delays(prefs);break;
             case P::soundChannel:engine.channel(v);break;
@@ -456,14 +459,14 @@
             case P::subAuto:case P::subLang:case P::audioLang:case P::hwDecode:case P::dropLate:
             case P::subSize:case P::subColor:case P::subEncoding:case P::subOutline:case P::subBold:
             case P::subOpacity:case P::subBack:case P::subPosition:
-                if(active()&&commit)notify(L"Ustawienie zostanie zastosowane przy otwarciu pliku.");break;
+                if(active()&&commit)notify(tr(L"This setting will apply when you open a file."));break;
             case P::shuffle:queue.bag.clear();queue.previous.clear();break;
             case P::motion:
                 if(!motion()){ui.motion.direct(1);tabMotion.direct(1);testMotion.direct(1);sideMotion.direct(sideOpen?1.f:0.f);}
                 break;
             case P::recent:case P::resume:case P::restoreQueue:
                 prefs.normalize();if(nav==Nav::Recent&&sideOpen)refreshSide();break;
-            case P::showExt:if(wnd&&!offscreen)SetWindowTextW(wnd,current()?(fileTitle()+L"  –  "+Title).c_str():Title);break;
+            case P::showExt:if(wnd&&!offscreen)SetWindowTextW(wnd,current()?(fileTitle()+L"  -  "+Title).c_str():Title);break;
             default:break;
         }
         syncPalette();dirty();

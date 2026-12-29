@@ -116,14 +116,14 @@ struct Binding {
     int pack()const{return code|(ctrl?256:0)|(shift?512:0)|(alt?1024:0);}
     static Binding unpack(int n){return {n&255,bool(n&256),bool(n&512),bool(n&1024)};}
     wstring label()const{
-        if(!code)return L"—";
+        if(!code)return L"-";
         wstring s=ctrl?L"Ctrl + ":L"";
         if(shift)s+=L"Shift + ";if(alt)s+=L"Alt + ";
         switch(code){
-            case VK_SPACE:return s+L"Spacja";case VK_LEFT:return s+L"←";case VK_RIGHT:return s+L"→";
+            case VK_SPACE:return s+tr(L"Space");case VK_LEFT:return s+L"←";case VK_RIGHT:return s+L"→";
             case VK_UP:return s+L"↑";case VK_DOWN:return s+L"↓";case VK_ESCAPE:return s+L"Esc";
             case VK_RETURN:return s+L"Enter";case VK_OEM_COMMA:return s+L",";case VK_OEM_PERIOD:return s+L".";
-            case VK_OEM_PLUS:return s+L"=";case VK_OEM_MINUS:return s+L"–";
+            case VK_OEM_PLUS:return s+L"=";case VK_OEM_MINUS:return s+L"-";
         }
         if((code>='A'&&code<='Z')||(code>='0'&&code<='9'))return s+wchar_t(code);
         wchar_t result[70]{};auto scan=MapVirtualKeyW(code,MAPVK_VK_TO_VSC);
@@ -159,7 +159,7 @@ inline bool systemMotion(){
 inline bool isModal(Panel p){return p!=Panel::None&&p!=Panel::Menu&&p!=Panel::Queue&&p!=Panel::Quick&&p!=Panel::Tracks;}
 inline wstring categoryName(FileType type){
     switch(type){
-        case FileType::Directory:return L"Folder";case FileType::Sound:return L"Dźwięk";case FileType::Video:return L"Film";
-        case FileType::Subtitle:return L"Napisy";case FileType::Playlist:return L"Lista";default:return L"Plik";
+        case FileType::Directory:return L"Folder";case FileType::Sound:return tr(L"Audio");case FileType::Video:return tr(L"Movie");
+        case FileType::Subtitle:return tr(L"Subtitles");case FileType::Playlist:return tr(L"Playlist");default:return tr(L"File");
     }
 }

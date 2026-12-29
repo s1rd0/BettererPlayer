@@ -29,7 +29,7 @@
         if(rememberOld)remember();
         clearVideo();queue.index=index;
         auto& path=current()->path;
-        if(wnd&&!offscreen)SetWindowTextW(wnd,(fileTitle()+L"  –  "+Title).c_str());
+        if(wnd&&!offscreen)SetWindowTextW(wnd,(fileTitle()+L"  -  "+Title).c_str());
         if(start<0&&prefs[P::resume]&&!isURL(path)) {
             auto it=prefs.resume.find(fileKey(path));
             if(it!=prefs.resume.end())start=it->second;
@@ -39,13 +39,13 @@
         bool ok=false;
         if(path==L"dshow://")ok=engine.openCamera(trim(input(Field::CaptureDevice).text),trim(input(Field::CaptureMic).text),prefs);
         else if(isURL(path)&&!discURL(path)&&(!prefs[P::allowNetwork]||!streamURL(path))){
-            engine.stop();errorDetail=L"To źródło jest wyłączone lub ma nieobsługiwany adres.";
+            engine.stop();errorDetail=tr(L"This source is disabled or the address is unsupported.");
         }else ok=engine.open(path,prefs);
         openTime=now;lastActivity=now;
         running=paused=false;opening=ok;error=!ok;stopped=!ok;
         lastState=libvlc_NothingSpecial;trackDirty=true;
         if(!ok){
-            if(errorDetail.empty())errorDetail=L"Nie można otworzyć tego pliku.";
+            if(errorDetail.empty())errorDetail=tr(L"Could not open this file.");
             notify(errorDetail,true);return false;
         }
         if(prefs[P::fullStart]&&!fullscreen&&!offscreen&&!mini)toggleFull();
@@ -57,12 +57,12 @@
         if(!current()||!active()||current()->path==L"dshow://")return;
         auto time=position;bool wasPaused=paused;
         playIndex(queue.index,time,wasPaused,false);
-        notify(L"Zastosowano ustawienia odtwarzania");
+        notify(tr(L"Playback settings applied"));
     }
     void togglePlay(){
         if(playing()||paused){
             if(opening){pauseAfterPlay=!pauseAfterPlay;return;}
-            if(!engine.api.v_media_player_can_pause(engine.mp)&&!paused){notify(L"Tego źródła nie można wstrzymać.",true);return;}
+            if(!engine.api.v_media_player_can_pause(engine.mp)&&!paused){notify(tr(L"This source cannot be paused."),true);return;}
             engine.pause(!paused);paused=!paused;running=!paused;
             if(paused)lastActivity=now;
         }else if(!queue.items.empty())playIndex(queue.valid(queue.index)?queue.index:0,-1,false,false);
@@ -77,28 +77,28 @@
     void seekTo(i64 time,bool feedback=false){
         if(!active()||duration<=0)return;
         time=clamp<i64>(time,0,max<i64>(0,duration-1));
-        if(!engine.seek(time)){notify(L"To źródło nie obsługuje przewijania.",true);return;}
+        if(!engine.seek(time)){notify(tr(L"This source does not support seeking."),true);return;}
         displayTime=position=pendingSeek=time;seekUntil=now+720;
         if(feedback)notify(timestamp(time,duration>=3600000)+L"   /   "+timestamp(duration),false,1050);
         invalidate();
     }
     void setInterval(bool end) {
         if(!active()||duration<=0)return;
-        if(!end){aTime=displayTime;bTime=-1;notify(L"Początek pętli A   "+timestamp(aTime));}
-        else if(aTime>=0&&displayTime>aTime+250){bTime=displayTime;notify(L"Pętla A–B   "+timestamp(aTime)+L"  –  "+timestamp(bTime));}
-        else notify(L"Najpierw ustaw początek A przed końcem B.",true);
+        if(!end){aTime=displayTime;bTime=-1;notify(tr(L"Loop start A   ")+timestamp(aTime));}
+        else if(aTime>=0&&displayTime>aTime+250){bTime=displayTime;notify(tr(L"A-B loop   ")+timestamp(aTime)+L"  -  "+timestamp(bTime));}
+        else notify(tr(L"Set point A before point B."),true);
     }
     void addMark() {
-        if(!current()||duration<=0){notify(L"Otwórz plik, aby dodać zakładkę.",true);return;}
+        if(!current()||duration<=0){notify(tr(L"Open a file to add a bookmark."),true);return;}
         auto& v=current()->marks;
         wstring name=trim(input(Field::MarkName).text);
-        if(name.empty())name=L"Zakładka "+to_wstring(v.size()+1);
+        if(name.empty())name=tr(L"Bookmark ")+to_wstring(v.size()+1);
         v.push_back({displayTime,name});
         std::stable_sort(v.begin(),v.end(),[](auto& a,auto& b){return a.time<b.time;});
-        input(Field::MarkName).assign(L"");notify(L"Dodano zakładkę   "+timestamp(displayTime));invalidate();
+        input(Field::MarkName).assign(L"");notify(tr(L"Bookmark added   ")+timestamp(displayTime));invalidate();
     }
     void applySub(const wstring &path,TrackKind kind=TrackKind::Sub) {
-        if(!current()||!active()){notify(L"Najpierw otwórz film.",true);return;}
+        if(!current()||!active()){notify(tr(L"Open a video first."),true);return;}
         auto& list=kind==TrackKind::Sub?current()->subtitles:current()->audio;
         if(kind==TrackKind::Sub&&engine.hardware){
             prefs.set(P::subEnabled,1);
@@ -114,9 +114,9 @@
         if(ok) {
             if(std::find(list.begin(),list.end(),path)==list.end())list.push_back(path);
             if(kind==TrackKind::Sub)prefs.set(P::subEnabled,1);
-            notify(kind==TrackKind::Sub?L"Dodano napisy":L"Dodano dźwięk");
+            notify(kind==TrackKind::Sub?tr(L"Subtitles added"):tr(L"Audio added"));
             trackDirty=true;lastTrackUpdate=0;dirty();
-        }else notify(L"Nie można dodać ścieżki.",true);
+        }else notify(tr(L"Could not add the track."),true);
     }
     void refreshTracks(){
         for(int i=0;i<3;i++){
@@ -130,22 +130,22 @@
         if(kind==TrackKind::Sub&&id>=0&&engine.hardware){
             prefs.set(P::subEnabled,1);reloadMedia();pendingSub=id;return true;
         }
-        if(!engine.select(kind,id)) {notify(L"Nie można zmienić ścieżki.",true);return false;}
+        if(!engine.select(kind,id)) {notify(tr(L"Could not switch tracks."),true);return false;}
         if(kind==TrackKind::Sub)prefs.set(P::subEnabled,id!=-1);
         selected[int(kind)]=id;trackDirty=true;
         if(inform) {
-            wstring label=kind==TrackKind::Sub?L"Napisy":kind==TrackKind::Audio?L"Dźwięk":L"Obraz";
+            wstring label=kind==TrackKind::Sub?tr(L"Subtitles"):kind==TrackKind::Audio?tr(L"Audio"):tr(L"Video");
             for(auto& t:tracks[int(kind)])if(t.id==id)label+=L"   "+t.name;
             notify(label);
         }
         dirty();return true;
     }
     void cycleTrack(TrackKind kind,bool disable=false){
-        if(!active()){notify(L"Brak otwartego materiału.",true);return;}
+        if(!active()){notify(tr(L"No media is open."),true);return;}
         refreshTracks();auto& all=tracks[int(kind)];
         vector<int> ids;
         for(auto& x:all)if(kind==TrackKind::Sub||x.id!=-1)ids.push_back(x.id);
-        if(ids.empty()||(ids.size()==1&&ids.front()==-1)){notify(L"Brak ścieżek do wyboru.");return;}
+        if(ids.empty()||(ids.size()==1&&ids.front()==-1)){notify(tr(L"No tracks to choose from."));return;}
         auto pos=std::find(ids.begin(),ids.end(),selected[int(kind)]);
         chooseTrack(kind,disable&&selected[int(kind)]!=-1?-1:pos==ids.end()||++pos==ids.end()?ids.front():*pos);
     }
@@ -153,14 +153,14 @@
         prefs.set(P::volume,clamp(v,0,prefs[P::boost]?200:100));
         if(v>0)prefs.set(P::mute,0);
         engine.volume(prefs);
-        if(feedback)notify(L"Głośność   "+to_wstring(prefs[P::volume])+L"%",false,1100);
+        if(feedback)notify(tr(L"Volume   ")+to_wstring(prefs[P::volume])+L"%",false,1100);
         dirty();
     }
     void updateMedia() {
         if(!engine.mp||!active())return;
         auto state=engine.state();
         if(state==libvlc_Error||(state==libvlc_Ended&&!initialized)||(state==libvlc_Stopped&&!initialized&&now-openTime>1200)){
-            error=true;errorDetail=L"Nie można odtworzyć źródła. Sprawdź plik lub adres.";
+            error=true;errorDetail=tr(L"Could not play this source. Check the file or address.");
             opening=paused=running=false;stopped=true;
             if(wnd&&!offscreen)SetThreadExecutionState(ES_CONTINUOUS);
             invalidate();return;
@@ -189,7 +189,7 @@
                 trackDirty=true;
             }
             auto length=engine.length();
-            if(length>0){duration=length;if(current())current()->duration=duration;}
+            if(length>0){duration=length;queue.setDuration(queue.index,duration);}
             if(seekAfterPlay>=0&&(duration>0||now-openTime>1200)){
                 if(seekAfterPlay>0&&seekAfterPlay<duration-250)seekTo(seekAfterPlay);
                 seekAfterPlay=-1;
@@ -229,17 +229,20 @@
                 for(auto& item:items)if(!isURL(item)||prefs[P::allowNetwork])list.push_back(std::move(item));
             }else list.push_back(p.wstring());
         }
-        if(!list.empty()){
-            if(!append){stopPlayback();queue.clear();scroll(Scroll::Content).pos=0;thumbs.cancel();cache.clear();}
-            int at=queue.add(list);
-            if(!queue.valid(at)){notify(L"Kolejka jest pełna.",true);return;}
-            if(forcePlay||(!append&&prefs[P::autoplay]))playIndex(at,-1,false,false);
-            else {if(!current())queue.index=at;notify(L"Dodano do kolejki   "+to_wstring(list.size()));}
-            if(!expanded&&nav==Nav::Home)refreshSide();
-            dirty();
-        }
-        if(subs.empty()&&list.empty())notify(L"Nie znaleziono multimediów.",true);
+        if(!list.empty()||subs.empty())enqueueFiles(list,append,forcePlay);
         for(auto& file:subs)applySub(file);
+    }
+    // A folder listing already contains verified media paths. Avoid a second
+    // synchronous filesystem query on the UI thread for every path.
+    void enqueueFiles(const vector<wstring>& list,bool append,bool forcePlay) {
+        if(list.empty()){notify(tr(L"No media found."),true);return;}
+        if(!append){stopPlayback();queue.clear();scroll(Scroll::Content).pos=0;thumbs.cancel();cache.clear();}
+        int at=queue.add(list);
+        if(!queue.valid(at)){notify(tr(L"The queue is full."),true);return;}
+        if(forcePlay||(!append&&prefs[P::autoplay]))playIndex(at,-1,false,false);
+        else {if(!current())queue.index=at;notify(tr(L"Added to queue   ")+to_wstring(queue.count()-at));}
+        if(!expanded&&nav==Nav::Home)refreshSide();
+        dirty();
     }
     void removeQueue(int i) {
         if(!queue.valid(i))return;
@@ -252,18 +255,21 @@
         dirty();
     }
     void toggleFavorite(const wstring& path){
-        if(isURL(path)){notify(L"Do ulubionych można dodać plik lokalny.");return;}
+        if(isURL(path)){notify(tr(L"Only local files can be added to favorites."));return;}
         auto& f=prefs.favorites;auto it=std::find(f.begin(),f.end(),path);
-        if(it==f.end()){f.push_back(path);notify(L"Dodano do ulubionych");}
-        else{f.erase(it);notify(L"Usunięto z ulubionych");}
+        if(it==f.end()){f.push_back(path);notify(tr(L"Added to favorites"));}
+        else{f.erase(it);notify(tr(L"Removed from favorites"));}
         if(nav==Nav::Home)refreshSide();dirty();
     }
     Thumb* preview(const wstring &path,bool wantPicture) {
-        if(isURL(path)||path.starts_with(L"\\\\")||!playable(fileType(path)))return nullptr;
-        auto& item=cache[path];item.used=now;
-        if(!item.asked||(wantPicture&&!item.imageAsked)){
+        auto it=cache.find(path);
+        if(it==cache.end()){
+            if(isURL(path)||path.starts_with(L"\\\\")||!playable(fileType(path)))return nullptr;
+            it=cache.try_emplace(path).first;
+        }
+        auto& item=it->second;item.used=now;
+        if((!item.asked||(wantPicture&&!item.imageAsked))&&thumbs.request(path,wantPicture)){
             item.asked=true;item.imageAsked|=wantPicture;
-            thumbs.request(path,wantPicture);
         }
         return &item;
     }
@@ -271,7 +277,7 @@
         auto done=thumbs.poll();if(done.empty())return;
         auto& g=graphics();
         for(auto& d:done){
-            if(d.position>=0&&d.position!=requestedMs)continue;
+            if(d.position>=0&&(!current()||d.path!=current()->path||d.position!=requestedMs))continue;
             Thumb& t=d.position>=0?hoverPicture:cache[d.path];
             if(d.duration>0)t.duration=d.duration;
             t.used=now;t.asked=true;
@@ -286,12 +292,13 @@
     }
     void poll() {
         updateMedia();
-        if(sleepUntil>0&&now>=sleepUntil){sleepUntil=0;stopPlayback();notify(L"Wyłącznik czasowy zatrzymał odtwarzanie.",true);}
+        if(sleepUntil>0&&now>=sleepUntil){sleepUntil=0;stopPlayback();notify(tr(L"The sleep timer stopped playback."),true);}
         if(exportJob.active()&&exportJob.update()){
-            if(exportJob.complete)notify(L"Zakończono konwersję.",true);
+            if(exportJob.complete)notify(tr(L"Conversion complete."),true);
             else notify(exportJob.error,true);
         }
-        if(hot.a==A::Seek&&current()&&prefs[P::timelinePreview]&&hoverMs>=0&&requestedMs!=hoverMs&&now-hoverAt>130&&!isURL(current()->path)){
+        if(hot.a==A::Seek&&current()&&current()->type==FileType::Video&&prefs[P::timelinePreview]&&
+           hoverMs>=0&&requestedMs!=hoverMs&&now-hoverAt>75&&!isURL(current()->path)){
             requestedMs=hoverMs;thumbs.request(current()->path,true,requestedMs);
         }
         if(clickDeadline&&now>=clickDeadline){

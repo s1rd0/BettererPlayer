@@ -1,17 +1,44 @@
-# Testy Betterer Player
+# Testing Betterer Player
 
-Do testów potrzebne są VLC 3.0 x64 w standardowej lokalizacji, narzędzia opisane w [README](../README.md) oraz Python 3 z NumPy i FFmpeg. Poniższe polecenia uruchom w katalogu głównym repozytorium.
+Use the [Windows build tools](../README.md#build-from-source), Python 3, NumPy and FFmpeg. Run these commands from the repository root in PowerShell 7.
 
 ```powershell
 py -m pip install --target ./build/python numpy imageio-ffmpeg
-./tests/run.ps1
+./tests/run.ps1 -Stress -Warp -Benchmark -Preview
 ```
 
-Skrypt generuje własne klipy bez dźwięku, dwa pliki SRT i film MKV z rozdziałami. Uruchamia testy interfejsu, ukrytego okna Win32 i libVLC. Sprawdza też ponowne odtworzenie wyników konwersji do MP4, MP3 i WAV. Wyniki, pliki tymczasowe i obrazy z renderera trafiają do `build/tests-*`. Profil użytkownika pozostaje oddzielony od testów.
+An existing FFmpeg executable can be selected with `$env:FFMPEG_EXE`. Both builds and tests accept `-Toolchain` for an x64 MSVC environment script and `-VlcArchive` for a local copy of the official Windows x64 archive. Without an archive, the first build downloads and checks it automatically.
 
-- `-Stress` dodaje próbki wideo 1080p60 i 4K.
-- `-Warp` sprawdza programowy renderer Direct3D.
-- `-Preview` zapisuje demonstrację interfejsu do `build/preview/`.
-- `-Toolchain` przyjmuje ścieżkę do własnego skryptu konfigurującego środowisko MSVC x64.
+The suite generates silent videos, English and Polish SRT files, a chaptered MKV with multiple tracks and a WAV file. It exercises the offscreen interface, a hidden Win32 window and libVLC. It also converts media to MP4, MP3 and WAV, reopens each file and checks its tracks. Test settings, logs and images stay under `build/`. The suite needs no VLC installation, camera, optical drive or streaming account.
 
-Program diagnostyczny `build/BettererPlayer-checks.exe` i program użytkowy `dist/BettererPlayer.exe` powstają osobno. Testy nie wymagają kamery, płyty ani kont internetowych.
+- `-Stress` adds 1080p60 and 4K H.264 playback.
+- `-Warp` repeats the UI suite with Direct3D software rendering. Both paths test switching between English and Polish.
+- `-Preview` creates a 16-second walkthrough under `build/preview/` from the native renderer.
+- `-Benchmark` runs one warm-up and seven measured processes. It prints median times in milliseconds and saves all runs to `build/tests-*/benchmark-ms.csv`.
+
+## Reading the benchmark
+
+Use the same media, system, display adapter and power settings for both builds. A Direct3D event query waits for queued GPU work to finish. The benchmark renders offscreen without waiting for desktop refresh.
+
+| Column | Work measured |
+| --- | --- |
+| `Init` | Player construction, test settings, renderer and libVLC initialization |
+| `FirstView` | Elapsed time from the same start through the first completed 1280 × 720 draw |
+| `FirstFrame` | Opening the generated MP4 through display of its first decoded frame |
+| `VideoUI` | Redrawing a paused video with player controls |
+| `Prefs` | Drawing ShockGlass preferences |
+| `Glass` | Animating the track selector |
+| `Queue` | Drawing the visible rows of a 10,000-item queue |
+
+The last four columns average 120 draws at 1920 × 1080 after eight warm-up draws. These measurements exclude real-time video decoding and do not predict a monitor's frame rate. Startup timings begin inside the process and exclude the Windows process loader.
+
+## Testing the release ZIP
+
+```powershell
+./tools/package.ps1
+./tests/portable.ps1
+```
+
+Generate the sample video first with `./tests/run.ps1` or `py ./tests/make_media.py`. Packaging creates the player ZIP, the matching VLC source archive and `SHA256SUMS.txt` under `dist/`. For offline packaging, pass both `-VlcArchive` and `-VlcSource`.
+
+The portable test extracts the ZIP to a path containing spaces and non-ASCII characters, sets an unrelated working directory and restricts the child process's search paths. It runs the shipping executable with `--check-runtime` and a local video. The player decodes a frame silently, checks where the core libraries and video output module were loaded from, and exits. The test also checks an incomplete extraction and a missing plugin index. It leaves the host installation and player profile untouched.

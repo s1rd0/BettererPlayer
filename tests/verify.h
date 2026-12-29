@@ -2,6 +2,7 @@
 #include "../src/player.h"
 #include "checks.h"
 inline int verify(Player& p,const fs::path& out,const fs::path &sample) {
+    p.changeSetting(P::language,p.graphics().software?language::Polish:language::English);
     std::ofstream log(out/L"test.txt");log<<std::unitbuf;
     log<<"libVLC "<<utf8(p.engine.api.version())<<" "<<(p.graphics().software?"WARP":"D3D11")<<"\n";
     auto render=[&](wstring name){
@@ -30,10 +31,10 @@ inline int verify(Player& p,const fs::path& out,const fs::path &sample) {
         p.loadPaths({sample.wstring()},false,true);
         for(int i=0;i<300&&p.position<750;i++){
             p.now=ticks();p.poll();
-            if(p.engine.frames.pending)p.render();
+            if(p.engine.frames->pending)p.render();
             std::this_thread::sleep_for(std::chrono::milliseconds(8));
         }
-        log<<"time "<<p.position<<" length "<<p.duration<<" frames "<<p.engine.frames.produced<<" err "<<utf8(p.engine.takeNotice())<<"\n";
+        log<<"time "<<p.position<<" length "<<p.duration<<" frames "<<p.engine.frames->produced<<" err "<<utf8(p.engine.takeNotice())<<"\n";
         if(p.running)p.togglePlay();
         render(L"movie");
         p.show(Panel::Tracks,p.tracksRoot,2);p.now+=180;render(L"moving");p.now+=400;render(L"subtitles");
@@ -71,7 +72,7 @@ inline int verifyWindow(Player& p,const fs::path& out,const fs::path& sample){
     q.expect(reallyHidden(),"diagnostics never show a window");
     if(!sample.empty())p.loadPaths({sample.wstring()},false,true);
     auto start=ticks();int messages=0,frames=0;
-    auto baseline=p.engine.frames.produced.load();
+    auto baseline=p.engine.frames->produced.load();
     bool changed=false;
     double renderMs=0,worst=0;
     while(ticks()-start<2750){
@@ -83,12 +84,12 @@ inline int verifyWindow(Player& p,const fs::path& out,const fs::path& sample){
         }
         p.now=ticks();
         if(!changed&&p.now-start>800){p.show(Panel::Tracks,p.tracksRoot,2);changed=true;}
-        if(p.engine.frames.pending||p.animating||p.ui.motion.running(p.now)){
+        if(p.engine.frames->pending||p.animating||p.ui.motion.running(p.now)){
             double before=ticks();p.render();double elapsed=ticks()-before;
             renderMs+=elapsed;worst=max(worst,elapsed);frames++;
         }else std::this_thread::sleep_for(std::chrono::milliseconds(2));
     }
-    log<<"messages="<<messages<<" rendered="<<frames<<" decoded="<<p.engine.frames.produced.load()-baseline
+    log<<"messages="<<messages<<" rendered="<<frames<<" decoded="<<p.engine.frames->produced.load()-baseline
        <<" time-ms="<<p.position<<" mean-render-ms="<<renderMs/max(frames,1)<<" worst-ms="<<worst<<"\n";
     if(!sample.empty()){
         q.expect(p.running&&p.position>750&&messages>8&&p.graphics().frame,"real message loop, playback and timer");

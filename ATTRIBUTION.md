@@ -1,22 +1,26 @@
-# Autorzy i licencje
+# Credits and licenses
 
-Kod Betterer Player jest udostępniony na warunkach [GNU GPL 3.0](LICENSE). Poniższe składniki zachowują własne licencje. Betterer Player jest niezależnym projektem i nie jest oficjalnym wydaniem VideoLAN.
+Betterer Player is an independent project distributed under the [GNU General Public License, version 3](LICENSE). The components listed here retain their own licenses. The project is unaffiliated with VideoLAN.
 
-## Interfejs
+## Interface
 
-- [VLC Redesign](https://www.figma.com/community/file/1691465999134370980/vlc-redesign) autorstwa **Juxtopposed**, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [Identyfikatory oryginalnych ikon](assets/nodes.json) odpowiadają eksportom z Figmy. Adaptacja obejmuje polskie teksty, skalowanie, kolory, układ dla małych okien, stany elementów sterujących i dodatkowe widoki.
-- [Inter](https://github.com/rsms/inter) autorstwa Rasmusa Anderssona i współtwórców. Dołączona odmiana Regular korzysta z [SIL Open Font License 1.1](licenses/OFL-Inter.txt).
-- Symbole systemowe wyświetla Windows. Aplikacja nie zawiera plików czcionek systemowych.
+- **Juxtopposed** created [VLC Redesign](https://www.figma.com/community/file/1691465999134370980/vlc-redesign), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The [icon list](assets/nodes.json) maps exports to their Figma nodes. Changes include English and Polish controls, scaling, color choices, compact layouts, interaction states and additional views.
+- [Inter](https://github.com/rsms/inter) by Rasmus Andersson and contributors. The bundled Regular font uses the [SIL Open Font License 1.1](licenses/OFL-Inter.txt).
+- Windows supplies system symbols at runtime. The package contains no Windows font files.
 
 ## ShockGlass
 
-- [Geometria i animacja soczewki](src/lens.h) to przeniesienie do C++ mechanizmu z projektu Shock (GPL 3.0), opartego na [Impulse](https://github.com/tweak-for-me/impulse). Oryginał w języku Rust znajduje się w `crates/shell/src/ui/reveal/lens.rs` i `reveal.rs`. Adaptacja obsługuje okna wirtualne, skalowanie DPI, zmianę kierunku animacji i regulację siły efektu.
-- [Shader przejścia](shockglass/morph.hlsl) pochodzi z renderera D3D11 w wersji GPUI dołączonej do tweak-ui. Kod shadera pozostał bez zmian. [Warstwa integracji](shockglass/shaders.hlsl) dostosowuje transformację wierzchołków i próbnik do Betterer Player. Zobacz licencje [tweak-ui, MIT](licenses/tweak-ui-MIT.txt) oraz [GPUI, Apache 2.0](licenses/gpui-APACHE.txt).
+- The [lens geometry and animation](src/lens.h) are a C++ port of the Shock transitions (GPL 3.0), based on [Impulse](https://github.com/tweak-for-me/impulse). The original Rust implementation is in `crates/shell/src/ui/reveal/lens.rs` and `reveal.rs`. The port supports in-app panels, DPI scaling, reversible transitions and adjustable refraction.
+- The [transition shader](shockglass/morph.hlsl) is unchanged from the Direct3D 11 renderer in the GPUI version bundled with tweak-ui. The [integration layer](shockglass/shaders.hlsl) adapts the vertex transform and sampler. See the licenses for [tweak-ui, MIT](licenses/tweak-ui-MIT.txt) and [GPUI, Apache 2.0](licenses/gpui-APACHE.txt).
 
-## Odtwarzanie
+## VideoLAN
 
-[Publiczne nagłówki libVLC 3.0.24](https://github.com/videolan/vlc/tree/3.0.24/include/vlc) w katalogu `vendor/vlc` pochodzą z projektu VideoLAN i są udostępnione na [LGPL 2.1 lub nowszej](licenses/libvlc-LGPL.txt). Program dynamicznie wczytuje bibliotekę z instalacji VLC użytkownika. Biblioteki DLL i wtyczki VLC nie są dołączone.
+The player uses the [public libVLC 3.0.24 headers](https://github.com/videolan/vlc/tree/3.0.24/include/vlc) in `vendor/vlc` and dynamically loads libVLC. See the [GNU Lesser General Public License 2.1 or later](licenses/libvlc-LGPL.txt).
 
-## Materiał demonstracyjny
+[The runtime builder](tools/runtime.ps1) extracts unmodified libraries, playback and conversion plugins and supporting files from the [official Windows x64 distribution](https://download.videolan.org/pub/videolan/vlc/3.0.24/win64/vlc-3.0.24-win64.zip). It uses VideoLAN's cache generator to build an index for the included modules. The archive includes VideoLAN's `COPYING.txt`, `AUTHORS.txt`, `THANKS.txt` and `README.txt` under `runtime`. The individual modules and dependencies retain their respective licenses.
 
-Krajobrazy, ruch na wodzie i przykładowe napisy w podglądzie pochodzą z [generatora plików testowych](tests/make_media.py). Podglądy interfejsu pochodzą z renderera programu.
+The [release page](https://github.com/s1rd0/BettererPlayer/releases) includes the corresponding player source and `vlc-3.0.24.tar.xz`. VideoLAN also hosts the [VLC source archive](https://download.videolan.org/pub/videolan/vlc/3.0.24/vlc-3.0.24.tar.xz) and [dependency sources](https://download.videolan.org/pub/contrib/). The VLC source tree contains build instructions, patches and dependency recipes in `contrib/src`. You can point the player at a replacement libVLC 3.0 x64 build and matching plugins using `--vlc-dir "C:\path\to\runtime"`.
+
+## Demo
+
+The [test media generator](tests/make_media.py) creates the original landscapes, moving water and sample subtitles. All interface screenshots and the walkthrough come from the player renderer.

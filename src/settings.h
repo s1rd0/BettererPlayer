@@ -27,7 +27,7 @@ struct Range {const char* key;int def,lo,hi;};
  X(subOutline,2,0,3) X(subBack,0,0,100) X(subBold,0,0,1) X(subPosition,0,0,200) X(subEncoding,0,0,3) \
  X(networkCache,1000,100,10000) X(fileCache,300,50,5000) X(hwDecode,0,0,1) X(dropLate,1,0,1) X(allowNetwork,1,0,1) \
  X(subFolders,0,0,1) X(thumbnails,1,0,1) X(queueNumbers,0,0,1) X(sideRight,0,0,1) X(showExt,1,0,1) X(remaining,0,0,1) \
- X(welcome,0,0,1) X(winW,1280,640,8192) X(winH,720,420,4320) X(maximize,0,0,1) X(subEnabled,1,0,1)
+ X(welcome,0,0,1) X(winW,1280,640,8192) X(winH,720,420,4320) X(maximize,0,0,1) X(subEnabled,1,0,1) X(language,0,0,2)
 enum class Pref {
 #define KEY(name,def,lo,hi) name,
     PLAYER_PREFS(KEY)

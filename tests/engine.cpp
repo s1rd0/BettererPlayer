@@ -15,7 +15,7 @@ int wmain(int argc,wchar_t**argv){
         auto until=[&](auto condition,int timeout=4000){
             auto t=ticks();
             while(ticks()-t<timeout){
-                if(auto f=e.frames.consume())g.upload(f->width,f->height,f->pitch,f->bytes);
+                if(auto f=e.frames->consume())g.upload(f->width,f->height,f->pitch,f->bytes);
                 if(condition())return true;
                 std::this_thread::sleep_for(std::chrono::milliseconds(6));
             }
@@ -24,8 +24,22 @@ int wmain(int argc,wchar_t**argv){
         auto wait=[&](double ms){double end=ticks()+ms;until([&]{return ticks()>=end;});};
         auto snap=[&](wstring name){
             if(g.frame)g.framePng(out/(name+L".png"));
-            log<<utf8(name)<<" state="<<e.state()<<" ms="<<e.position()<<" track="<<e.selected(TrackKind::Sub)<<" vol="<<e.api.v_audio_get_volume(e.mp)<<" frames="<<e.frames.produced<<"\n";
+            log<<utf8(name)<<" state="<<e.state()<<" ms="<<e.position()<<" track="<<e.selected(TrackKind::Sub)<<" vol="<<e.api.v_audio_get_volume(e.mp)<<" frames="<<e.frames->produced<<"\n";
         };
+        // A subtitle cue can arrive before libVLC creates a video output.
+        // Switching then must not wait for VLC's six-second subtitle retry.
+        bool switched=true;double slowest=0;
+        for(int i=0;i<6&&switched;++i){
+            switched=e.open(file.wstring(),s)&&until([&]{return e.frames->firstFrame.load()>0;});
+            if(!switched)break;
+            auto old=e.frames;
+            bool retiring=e.subtitleStarting();
+            auto start=ticks();
+            e.stop();slowest=max(slowest,ticks()-start);
+            switched=(!retiring||e.frames!=old)&&!e.frames->pending.load();
+        }
+        log<<"slowest-early-stop-ms="<<slowest<<"\n";
+        expect(switched&&slowest<2000,"rapid switches with early subtitles keep frames isolated");
         expect(e.open(file.wstring(),s),"open");
         expect(until([&]{return e.state()==libvlc_Playing&&e.length()>0;}),"video started");
         e.applyRunning(s);

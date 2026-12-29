@@ -1,18 +1,18 @@
     static wstring browseName(Purpose p){
         switch(p){
-            case Purpose::Media:return L"Otwórz plik multimedialny";
-            case Purpose::Enqueue:return L"Dodaj do kolejki";
-            case Purpose::Folder:return L"Otwórz folder";
-            case Purpose::MediaRoot:case Purpose::Library:return L"Wybierz folder biblioteki";
-            case Purpose::Subtitle:return L"Dodaj napisy";
-            case Purpose::SubFolder:return L"Dopasuj napisy do kolejki";
-            case Purpose::Audio:return L"Dodaj ścieżkę dźwiękową";
-            case Purpose::Playlist:return L"Wczytaj listę odtwarzania";
-            case Purpose::SavePlaylist:return L"Zapisz listę odtwarzania";
-            case Purpose::SaveSnapshot:return L"Zapisz klatkę filmu";
-            case Purpose::ConvertSource:return L"Wybierz plik wejściowy";
-            case Purpose::ConvertDest:return L"Wybierz plik docelowy";
-            default:return L"Pliki";
+            case Purpose::Media:return tr(L"Open media file");
+            case Purpose::Enqueue:return tr(L"Add to queue");
+            case Purpose::Folder:return tr(L"Open folder");
+            case Purpose::MediaRoot:case Purpose::Library:return tr(L"Choose library folder");
+            case Purpose::Subtitle:return tr(L"Add subtitles");
+            case Purpose::SubFolder:return tr(L"Match subtitles to queue");
+            case Purpose::Audio:return tr(L"Add audio track");
+            case Purpose::Playlist:return tr(L"Load playlist");
+            case Purpose::SavePlaylist:return tr(L"Save playlist");
+            case Purpose::SaveSnapshot:return tr(L"Save video snapshot");
+            case Purpose::ConvertSource:return tr(L"Choose input file");
+            case Purpose::ConvertDest:return tr(L"Choose output file");
+            default:return tr(L"Files");
         }
     }
     void browse(Purpose purpose,Box anchor,fs::path initial={}){
@@ -32,11 +32,11 @@
         browser.places[1].second=prefs.directories.size()>1?fs::path(prefs.directories[1]):knownMusic;
         show(Panel::Browse,anchor);goFolder(initial);
         auto& name=input(Field::Name);
-        if(purpose==Purpose::SavePlaylist)name.assign(L"Moja lista.m3u8",true);
-        else if(purpose==Purpose::ConvertDest)name.assign(convertInput.stem().wstring()+L" - wynik"+exportExtension(),true);
+        if(purpose==Purpose::SavePlaylist)name.assign(tr(L"My playlist.m3u8"),true);
+        else if(purpose==Purpose::ConvertDest)name.assign(convertInput.stem().wstring()+tr(L" - converted")+exportExtension(),true);
         else if(purpose==Purpose::SaveSnapshot){
             auto label=timestamp(displayTime,true);std::replace(label.begin(),label.end(),L':',L'-');
-            name.assign(L"Klatka "+label+L".png",true);
+            name.assign(tr(L"Snapshot ")+label+L".png",true);
         }else name.assign(L"");
         if(saving(purpose))edit=Field::Name;
     }
@@ -105,9 +105,9 @@
             }
         }
         if(folderOnly(purpose)){
-            if(dir.empty()){notify(L"Wybierz folder.",true);return;}
+            if(dir.empty()){notify(tr(L"Choose a folder."),true);return;}
             std::error_code err;
-            if(!fs::is_directory(dir,err)){notify(L"Nie można otworzyć tego folderu.",true);return;}
+            if(!fs::is_directory(dir,err)){notify(tr(L"Could not open this folder."),true);return;}
             preferredFolder=dir;
             if(purpose==Purpose::Library||purpose==Purpose::MediaRoot){
                 setLibraryRoot(dir,purpose==Purpose::MediaRoot?sideKey:(nav==Nav::Music?1:0));
@@ -120,21 +120,21 @@
         }
         auto name=unquote(input(Field::Name).text);
         if(saving(purpose)){
-            if(name.empty()||dir.empty()){notify(L"Wpisz nazwę i wybierz folder.",true);return;}
+            if(name.empty()||dir.empty()){notify(tr(L"Enter a name and choose a folder."),true);return;}
             fs::path p=name;if(p.is_relative())p=dir/p;
             auto ext=purpose==Purpose::SaveSnapshot?wstring(L".png"):purpose==Purpose::ConvertDest?exportExtension():wstring(L".m3u8");
             if(lower(p.extension().wstring())!=ext)p+=ext;
-            if(p.filename().wstring().find_first_of(L"<>:\"/\\|?*")!=wstring::npos){notify(L"Nieprawidłowa nazwa pliku.",true);return;}
+            if(p.filename().wstring().find_first_of(L"<>:\"/\\|?*")!=wstring::npos){notify(tr(L"Invalid file name."),true);return;}
             std::error_code ec;
             bool exists=fs::exists(p,ec);
-            if(exists&&purpose==Purpose::ConvertDest){notify(L"Wybierz nową nazwę pliku wynikowego.",true);return;}
+            if(exists&&purpose==Purpose::ConvertDest){notify(tr(L"Choose a new name for the output file."),true);return;}
             if(exists&&browser.overwrite!=p){
-                browser.overwrite=p;notify(L"Plik już istnieje. Kliknij „Zastąp”, aby go nadpisać.",true,3600);return;
+                browser.overwrite=p;notify(tr(L"A file with this name exists. Select Replace to overwrite it."),true,3600);return;
             }
             if(purpose==Purpose::ConvertDest){convertOutput=p;browserBack();return;}
             bool saved=purpose==Purpose::SavePlaylist?saveList(p,queue.paths(),exists):saveSnapshot(p,exists);
-            if(!saved){notify(L"Nie można zapisać pliku w tym folderze.",true);return;}
-            preferredFolder=dir;hidePanel(true);notify(L"Zapisano   "+p.filename().wstring(),true);return;
+            if(!saved){notify(tr(L"Could not save the file in this folder."),true);return;}
+            preferredFolder=dir;hidePanel(true);notify(tr(L"Saved   ")+p.filename().wstring(),true);return;
         }
         for(int i:browser.selected){
             auto& row=browser.files[browser.visible[i]];
@@ -144,10 +144,10 @@
             fs::path p=name;if(p.is_relative())p=dir/p;
             std::error_code ec;
             if(fs::is_directory(p,ec)){goFolder(p);return;}
-            if(!fs::is_regular_file(p,ec)){notify(L"Nie znaleziono pliku.",true);return;}
+            if(!fs::is_regular_file(p,ec)){notify(tr(L"File not found."),true);return;}
             files.push_back(p.wstring());
         }
-        if(files.empty()){notify(L"Wybierz plik.",true);return;}
+        if(files.empty()){notify(tr(L"Choose a file."),true);return;}
         preferredFolder=dir;
         if(purpose==Purpose::ConvertSource){convertInput=files[0];convertOutput.clear();browserBack();return;}
         if(purpose==Purpose::Subtitle||purpose==Purpose::Audio){
@@ -161,10 +161,10 @@
     }
     void pathBar(Box bar){
         if(edit==Field::Path||browser.trail.empty()){
-            editor(Field::Path,bar,L"Ten komputer",0xe8b7);return;
+            editor(Field::Path,bar,tr(L"This PC"),0xe8b7);return;
         }
         auto& g=graphics();Key key{A::Edit,int(Field::Path)};
-        hit(key,bar,L"Edytuj ścieżkę   ·   Ctrl + L");
+        hit(key,bar,tr(L"Edit path   ·   Ctrl + L"));
         g.fill(bar,0x090909,5);g.stroke(bar,0x313131,5,.38f+hover(key)*.35f);
         g.glyph(0xe8b7,{bar.x+5,bar.y,27,bar.h},16,0x999999);
         float x=bar.x+33,available=bar.w-61,used=0;
@@ -191,16 +191,16 @@
         g.fill({b.x,b.y+48,b.w,48},0x090909);
         bool foldersOnly=folderOnly(m.purpose);
         float filterW=min(212.f,b.w*.24f);
-        glyphButton(A::PrevDir,{toolbar.x,y+3,32,32},0xe72b,L"Wstecz",15,false,m.point>0);
-        glyphButton(A::NextDir,{toolbar.x+36,y+3,32,32},0xe72a,L"Dalej",15,false,m.point+1<int(m.history.size()));
-        glyphButton(A::ParentDir,{toolbar.x+72,y+3,32,32},0xe74a,L"Folder nadrzędny",15,false,!m.dir.empty());
+        glyphButton(A::PrevDir,{toolbar.x,y+3,32,32},0xe72b,tr(L"Back"),15,false,m.point>0);
+        glyphButton(A::NextDir,{toolbar.x+36,y+3,32,32},0xe72a,tr(L"Next"),15,false,m.point+1<int(m.history.size()));
+        glyphButton(A::ParentDir,{toolbar.x+72,y+3,32,32},0xe74a,tr(L"Up one folder"),15,false,!m.dir.empty());
         pathBar({toolbar.x+113,y+2,toolbar.w-filterW-123,34});
-        editor(Field::Filter,{toolbar.r()-filterW,y+2,filterW,34},L"Szukaj w folderze",0xe721);
+        editor(Field::Filter,{toolbar.r()-filterW,y+2,filterW,34},tr(L"Search this folder"),0xe721);
         float leftWidth=b.w>810?199.f:151.f;
         Box rail{b.x+8,b.y+104,leftWidth,b.h-183};
         g.fill(rail,0x191919,6);
         float left=beginScroll(Scroll::Places,rail.pad(4),float(m.places.size()*43)+42);
-        g.text(L"Lokalizacje",{rail.x+16,left,rail.w-28,38},13,0x959595);left+=38;
+        g.text(tr(L"Locations"),{rail.x+16,left,rail.w-28,38},13,0x959595);left+=38;
         static constexpr wchar_t icons[]={0xe8b2,0xe8d6,0xe896,0xe7f4,0xe8a5,0xe7f8};
         for(int i=0;i<int(m.places.size());++i){
             auto& [title,path]=m.places[i];Box row{rail.x+5,left+43*i,rail.w-10,40};
@@ -214,14 +214,14 @@
         endScroll(Scroll::Places);
         Box area{rail.r()+14,rail.y,b.r()-rail.r()-28,rail.h};
         bool showType=area.w>530;
-        g.text(L"Nazwa",{area.x+43,area.y,area.w-190,37},13,0x8c8c8c);
-        if(showType)g.text(L"Typ",{area.r()-231,area.y,100,37},13,0x8c8c8c);
-        g.text(L"Rozmiar",area.pad(30,0).center(area.w-60,37).move(0,-(area.h-37)/2),13,0x8c8c8c,Right);
+        g.text(tr(L"Name"),{area.x+43,area.y,area.w-190,37},13,0x8c8c8c);
+        if(showType)g.text(tr(L"Type"),{area.r()-231,area.y,100,37},13,0x8c8c8c);
+        g.text(tr(L"Size"),area.pad(30,0).center(area.w-60,37).move(0,-(area.h-37)/2),13,0x8c8c8c,Right);
         separator({area.x,area.y+37,area.w,1});
         Box list{area.x,area.y+41,area.w,area.h-41};
         float start=beginScroll(Scroll::Content,list,m.visible.size()*40.f);
         if(m.visible.empty()){
-            auto text=m.pending?L"Wczytywanie…":!m.error.empty()?m.error:foldersOnly?L"Brak podfolderów":L"Brak pasujących plików";
+            auto text=m.pending?tr(L"Loading…"):!m.error.empty()?m.error:foldersOnly?tr(L"No subfolders"):tr(L"No matching files");
             g.text(text,list.pad(8,0),14,0x959595,Center);
         }
         for(int i=max(0,int((list.y-start)/40));i<int(m.visible.size());++i){
@@ -240,9 +240,9 @@
         }
         endScroll(Scroll::Content);
         float bottom=b.b()-54;
-        button(A::Cancel,{b.x+20,bottom,100,34},L"Anuluj");
-        wstring confirmLabel=saving(m.purpose)?m.overwrite.empty()?L"Zapisz":L"Zastąp":foldersOnly?L"Wybierz folder":
-            m.purpose==Purpose::Enqueue||m.purpose==Purpose::Subtitle||m.purpose==Purpose::Audio?L"Dodaj":L"Otwórz";
+        button(A::Cancel,{b.x+20,bottom,100,34},tr(L"Cancel"));
+        wstring confirmLabel=saving(m.purpose)?m.overwrite.empty()?tr(L"Save"):tr(L"Replace"):foldersOnly?tr(L"Choose folder"):
+            m.purpose==Purpose::Enqueue||m.purpose==Purpose::Subtitle||m.purpose==Purpose::Audio?tr(L"Add"):tr(L"Open");
         float actionW=foldersOnly?157.f:119.f;
         button(A::Accept,{b.r()-20-actionW,bottom,actionW,34},confirmLabel,true,!m.pending);
         Box field{b.x+135,bottom,b.w-actionW-192,34};
@@ -252,12 +252,12 @@
         }else{
             if(!saving(m.purpose)){
                 float width=min(161.f,field.w*.36f);
-                auto filter=m.showAll?L"Wszystkie":m.purpose==Purpose::Subtitle?L"Napisy":m.purpose==Purpose::Audio?L"Dźwięk":m.purpose==Purpose::Playlist?L"Listy":L"Multimedia";
+                auto filter=m.showAll?tr(L"All"):m.purpose==Purpose::Subtitle?tr(L"Subtitles"):m.purpose==Purpose::Audio?tr(L"Audio"):m.purpose==Purpose::Playlist?tr(L"Playlists"):tr(L"Media");
                 combo(A::AllFiles,{field.r()-width,bottom,width,34},filter);
                 field.w-=width+10;
             }
-            if(m.selected.size()>1)g.text(L"Zaznaczono   "+to_wstring(m.selected.size()),field,14,accent);
-            else editor(Field::Name,field,L"Nazwa pliku");
+            if(m.selected.size()>1)g.text(tr(L"Selected   ")+to_wstring(m.selected.size()),field,14,accent);
+            else editor(Field::Name,field,tr(L"File name"));
         }
     }
     bool saveSnapshot(const fs::path& destination,bool overwrite) {

@@ -51,39 +51,44 @@ struct Listing {
     bool limited=false;
 };
 inline Listing enumerate(Listing result,const std::function<bool()>& cancelled=[](){return false;}) {
-    std::error_code ec;
-    auto add=[&](const fs::directory_entry& ent) {
-        auto path=ent.path();
-        auto attr=GetFileAttributesW(path.c_str());
-        if(attr==INVALID_FILE_ATTRIBUTES||(attr&(FILE_ATTRIBUTE_HIDDEN|FILE_ATTRIBUTE_SYSTEM)))return;
-        auto type=(attr&FILE_ATTRIBUTE_DIRECTORY)?FileType::Directory:fileType(path);
-        if(result.mediaOnly&&!playable(type))return;
-        if(!result.all&&!accepts(result.purpose,type))return;
-        uint64_t size=0;
-        if(type!=FileType::Directory){std::error_code err;size=ent.file_size(err);if(err)size=0;}
-        auto name=path.filename().wstring();
-        result.files.push_back({std::move(path),type,size,name,lower(name)});
-    };
     if(result.dir.empty()){
         for(auto& d:drives())result.files.push_back({d,FileType::Directory,0,d.wstring(),lower(d.wstring())});
         return result;
     }
-    if(!fs::is_directory(result.dir,ec)){result.error=L"Nie można otworzyć tego folderu.";return result;}
-    if(result.recursive){
-        fs::recursive_directory_iterator it(result.dir,fs::directory_options::skip_permission_denied,ec),end;
-        for(;it!=end&&!ec&&!cancelled();it.increment(ec)){
-            if(result.files.size()>=20000){result.limited=true;break;}
-            auto attr=GetFileAttributesW(it->path().c_str());
-            if(it.depth()>32||(attr&(FILE_ATTRIBUTE_REPARSE_POINT|FILE_ATTRIBUTE_SYSTEM|FILE_ATTRIBUTE_HIDDEN)))it.disable_recursion_pending();
-            add(*it);
+    // The Windows directory query already returns size and attributes for
+    // every entry. Avoid opening each file again, especially on network drives.
+    const size_t limit=result.recursive?20000:30000;
+    auto scan=[&](auto& self,const fs::path& dir,int depth)->void {
+        WIN32_FIND_DATAW entry{};
+        auto handle=FindFirstFileExW((dir/L"*").c_str(),FindExInfoBasic,&entry,FindExSearchNameMatch,nullptr,FIND_FIRST_EX_LARGE_FETCH);
+        if(handle==INVALID_HANDLE_VALUE){
+            auto code=GetLastError();
+            if(depth==0&&code!=ERROR_FILE_NOT_FOUND)
+                result.error=code==ERROR_ACCESS_DENIED?tr(L"Access to this folder was denied."):tr(L"Could not open this folder.");
+            return;
         }
-    }else{
-        fs::directory_iterator it(result.dir,ec),end;
-        for(;it!=end&&!ec&&!cancelled();it.increment(ec)){
-            if(result.files.size()>=30000){result.limited=true;break;}add(*it);
-        }
-    }
-    if(ec)result.error=L"Brak dostępu do zawartości folderu.";
+        struct FindGuard {HANDLE handle;~FindGuard(){FindClose(handle);}} close{handle};
+        do {
+            if(cancelled()||result.limited)return;
+            auto attr=entry.dwFileAttributes;
+            if((attr&(FILE_ATTRIBUTE_HIDDEN|FILE_ATTRIBUTE_SYSTEM))!=0)continue;
+            wstring_view name=entry.cFileName;
+            if(name==L"."||name==L"..")continue;
+            auto path=dir/name;
+            auto type=(attr&FILE_ATTRIBUTE_DIRECTORY)?FileType::Directory:fileType(path);
+            if(type==FileType::Directory&&result.recursive&&depth<32&&!(attr&FILE_ATTRIBUTE_REPARSE_POINT)){
+                self(self,path,depth+1);
+                if(cancelled()||result.limited)return;
+            }
+            if(result.mediaOnly&&!playable(type))continue;
+            if(!result.all&&!accepts(result.purpose,type))continue;
+            if(result.files.size()>=limit){result.limited=true;return;}
+            uint64_t size=type==FileType::Directory?0:(uint64_t(entry.nFileSizeHigh)<<32)|entry.nFileSizeLow;
+            result.files.push_back({std::move(path),type,size,wstring(name),lower(wstring(name))});
+        } while(FindNextFileW(handle,&entry));
+        if(depth==0&&GetLastError()!=ERROR_NO_MORE_FILES)result.error=tr(L"Could not read this folder.");
+    };
+    scan(scan,result.dir,0);
     if(!cancelled())std::stable_sort(result.files.begin(),result.files.end(),[](auto& a,auto& b){
         if((a.type==FileType::Directory)!=(b.type==FileType::Directory))return a.type==FileType::Directory;
         return natural(a.name,b.name);
@@ -106,7 +111,7 @@ class FolderReader {
             cv.wait(lock,[&]{return terminate||bool(wanted);});if(terminate)return;
             auto current=generation.load();auto task=std::move(*wanted);wanted.reset();lock.unlock();
             try{task=enumerate(std::move(task),[&]{return current!=generation.load();});}
-            catch(...){task.error=L"Nie można odczytać tego folderu.";}
+            catch(...){task.error=tr(L"Could not read this folder.");}
             lock.lock();if(current!=generation)continue;
             done=std::move(task);
             if(wnd)PostMessageW(wnd,event,0,0);
@@ -133,8 +138,8 @@ struct Browser {
     bool pending=false,showAll=false;
     fs::path overwrite;
     void initPlaces(){
-        places={{L"Wideo",known(FOLDERID_Videos)},{L"Muzyka",known(FOLDERID_Music)},{L"Pobrane",known(FOLDERID_Downloads)},
-                {L"Pulpit",known(FOLDERID_Desktop)},{L"Dokumenty",known(FOLDERID_Documents)},{L"Ten komputer",{}}};
+        places={{tr(L"Videos"),known(FOLDERID_Videos)},{tr(L"Music"),known(FOLDERID_Music)},{tr(L"Downloads"),known(FOLDERID_Downloads)},
+                {tr(L"Desktop"),known(FOLDERID_Desktop)},{tr(L"Documents"),known(FOLDERID_Documents)},{tr(L"This PC"),{}}};
         for(auto& d:drives())places.emplace_back(d.wstring(),d);
     }
     void filter(const wstring& text){
@@ -170,7 +175,7 @@ struct Browser {
     }
     void receive(Listing result,const wstring& search){
         pending=false;files=std::move(result.files);error=std::move(result.error);filter(search);
-        if(result.limited)error=L"Pokazano pierwsze 30 000 pozycji.";
+        if(result.limited)error=tr(L"Showing the first 30,000 items.");
     }
 };
 
@@ -273,15 +278,29 @@ struct Queue {
         for(int i=0;i<count();i++)if(items[i].uid==uid)return i;
         return -1;
     }
-    void clear(){index=-1;items.clear();previous.clear();bag.clear();}
+    // Durations arrive asynchronously. Keep the aggregate independent of list
+    // order so drawing a long queue only visits the rows in the viewport.
+    i64 totalDuration=0;
+    int knownCount=0;
+    void setDuration(int i,i64 value) {
+        if(!valid(i))return;
+        auto& old=items[i].duration;
+        if(old==value)return;
+        if(old>0){totalDuration-=old;--knownCount;}
+        old=value;
+        if(value>0){totalDuration+=value;++knownCount;}
+    }
+    void clear(){index=-1;items.clear();previous.clear();bag.clear();totalDuration=0;knownCount=0;}
     vector<wstring> paths()const {vector<wstring> v;for(auto &i:items)v.push_back(i.path);return v;}
     int add(const vector<wstring>& files){
         int at=count();
+        if(files.size()>1)items.reserve(min<size_t>(30000,items.size()+files.size()));
         for(auto &p:files)if(!p.empty()&&count()<30000)items.emplace_back(p,nextId++);
         bag.clear();return at;
     }
     void erase(int i){
         if(!valid(i))return;
+        setDuration(i,-1);
         items.erase(items.begin()+i);
         if(index==i)index=-1;else if(index>i)--index;
         bag.clear();
@@ -318,14 +337,31 @@ struct Queue {
         return step<0?count()-1:0;
     }
 };
-inline wstring subtitleKey(const fs::path& p) {
-    wstring name=lower(p.stem().wstring());
-    return name;
-}
-inline bool matchesSubtitle(const fs::path& movie,const fs::path& sub) {
-    auto key=subtitleKey(movie),name=subtitleKey(sub);
-    if(name==key)return true;
-    if(!name.starts_with(key)||name.size()<=key.size()+1)return false;
-    auto c=name[key.size()];
-    return c==L'.'||c==L' '||c==L'_'||c==L'-';
+// Index the queue once, then look up complete subtitle stems and prefixes
+// ending at a language separator. Keep the first match in directory order,
+// including for duplicate queue entries, without a nested file-by-file scan.
+inline vector<int> matchSubtitles(const Queue& queue,const vector<wstring>& files) {
+    vector<wstring> keys(queue.count());
+    std::unordered_map<wstring_view,int> selected;
+    selected.reserve(keys.size());
+    for(int i=0;i<queue.count();++i){
+        auto& path=queue.items[i].path;
+        if(!isURL(path)){
+            keys[i]=lower(fs::path(path).stem().wstring());
+            selected.emplace(keys[i],-1);
+        }
+    }
+    for(int i=0;i<int(files.size());++i){
+        auto stem=lower(fs::path(files[i]).stem().wstring());
+        auto offer=[&](wstring_view key){
+            auto found=selected.find(key);
+            if(found!=selected.end()&&found->second<0)found->second=i;
+        };
+        offer(stem);
+        for(size_t j=1;j+1<stem.size();++j)
+            if(stem[j]==L'.'||stem[j]==L' '||stem[j]==L'_'||stem[j]==L'-')offer(wstring_view(stem).substr(0,j));
+    }
+    vector<int> matches(queue.count(),-1);
+    for(int i=0;i<queue.count();++i)if(!keys[i].empty())matches[i]=selected.at(keys[i]);
+    return matches;
 }

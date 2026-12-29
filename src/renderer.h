@@ -32,7 +32,7 @@ struct Renderer {
     std::unordered_map<unsigned,ComPtr<IDWriteTextFormat>> formats;
     std::map<string,ComPtr<ID2D1Bitmap>> icons;
     ComPtr<ID2D1Bitmap> frame;
-    Surface base,over;
+    Surface base,over,direct;
     HWND wnd=nullptr;
     unsigned width=0,height=0;
     float dpi=1;
@@ -137,7 +137,7 @@ struct Renderer {
     void resize(unsigned w,unsigned h,float scale) {
         dpi=scale;if(!w||!h||(w==width&&h==height)) return;
         dc->SetTarget(nullptr);ctx->ClearState();
-        screen.Reset();target.Reset();retainedPage.Reset();base={};over={};
+        direct={};screen.Reset();target.Reset();retainedPage.Reset();base={};over={};
         width=w;height=h;
         if(offscreen) {auto d=desc();check(gpu->CreateTexture2D(&d,nullptr,&screen));}
         else {
@@ -145,9 +145,16 @@ struct Renderer {
             check(swap->GetBuffer(0,IID_PPV_ARGS(&screen)));
         }
         check(gpu->CreateRenderTargetView(screen.Get(),nullptr,&target));
-        makeSurface(base);makeSurface(over);
+        ComPtr<IDXGISurface> surface;check(screen.As(&surface));
+        auto props=D2D1::BitmapProperties1(D2D1_BITMAP_OPTIONS_TARGET|D2D1_BITMAP_OPTIONS_CANNOT_DRAW,
+            D2D1::PixelFormat(format,D2D1_ALPHA_MODE_IGNORE),96,96);
+        check(dc->CreateBitmapFromDxgiSurface(surface.Get(),&props,&direct.bitmap),"Back buffer");
         const float dimensions[]{float(width),float(height),0,0};
         ctx->UpdateSubresource(viewCB.Get(),0,nullptr,dimensions,0,0);
+    }
+    void ensureLayers() {
+        if(!base.texture)makeSurface(base);
+        if(!over.texture)makeSurface(over);
     }
     void begin(Surface& s) {
         dc->SetTarget(s.bitmap.Get());dc->BeginDraw();dc->SetTransform(D2D1::Matrix3x2F::Scale(dpi,dpi));
@@ -310,7 +317,7 @@ struct Renderer {
         unsigned key=(unsigned)std::round(size*10)*4096+unsigned(weight)+(symbol?2048:0);
         auto &f=formats[key];if(f) return f.Get();
         check(dwrite->CreateTextFormat(symbol?L"Segoe Fluent Icons":L"Inter",symbol?nullptr:font.Get(),
-            (DWRITE_FONT_WEIGHT)weight,DWRITE_FONT_STYLE_NORMAL,DWRITE_FONT_STRETCH_NORMAL,size,L"pl-PL",&f),"Font");
+            (DWRITE_FONT_WEIGHT)weight,DWRITE_FONT_STYLE_NORMAL,DWRITE_FONT_STRETCH_NORMAL,size,L"en-US",&f),"Font");
         f->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
         f->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
         if(!symbol) {
@@ -320,17 +327,52 @@ struct Renderer {
         }
         return f.Get();
     }
+    // Cache immutable DirectWrite layouts. Position, color and opacity change
+    // during transitions without changing line breaks or glyph placement.
+    struct Label {
+        wstring value;
+        IDWriteTextFormat* format=nullptr;
+        float w=0,h=0,advance=-1;
+        Align align=Left;
+        uint64_t used=0;
+        ComPtr<IDWriteTextLayout> layout;
+    };
+    std::array<std::array<Label,4>,128> labels;
+    Label scratch;
+    uint64_t drawId=0;
+    Label& label(wstring_view s,IDWriteTextFormat* f,float w,float h,Align align) {
+        auto slot=&scratch;
+        if(s.size()<=512){
+            auto& bucket=labels[std::hash<wstring_view>{}(s)%labels.size()];
+            slot=&bucket[0];
+            for(auto& row:bucket){
+                if(row.format==f&&row.align==align&&row.w==w&&row.h==h&&row.value==s){
+                    row.used=++drawId;return row;
+                }
+                if(row.used<slot->used)slot=&row;
+            }
+        }
+        ComPtr<IDWriteTextLayout> result;
+        check(dwrite->CreateTextLayout(s.data(),(UINT)s.size(),f,w,h,&result),"Text layout");
+        if(align!=Left)check(result->SetTextAlignment(align==Center?DWRITE_TEXT_ALIGNMENT_CENTER:DWRITE_TEXT_ALIGNMENT_TRAILING));
+        if(slot!=&scratch)slot->value=s;
+        slot->format=f;slot->align=align;slot->w=w;slot->h=h;slot->advance=-1;
+        slot->layout=std::move(result);slot->used=++drawId;return *slot;
+    }
     float measure(wstring_view s,float size=14,int weight=400) {
-        if(s.empty()) return 0;
-        ComPtr<IDWriteTextLayout> layout;DWRITE_TEXT_METRICS metrics{};
-        check(dwrite->CreateTextLayout(s.data(),(UINT)s.size(),style(size,weight),65535,100,&layout));
-        layout->GetMetrics(&metrics);return metrics.widthIncludingTrailingWhitespace;
+        if(s.empty())return 0;
+        auto& row=label(s,style(size,weight),65535,100,Left);
+        if(row.advance<0){
+            DWRITE_TEXT_METRICS metrics{};
+            check(row.layout->GetMetrics(&metrics));
+            row.advance=metrics.widthIncludingTrailingWhitespace;
+        }
+        return row.advance;
     }
     void text(wstring_view s,Box b,float size=14,Color c=0xe6e6e6,Align align=Left,int weight=400,float alpha=1,bool symbol=false) {
         if(!b.valid()||s.empty()||alpha<=0)return;
-        auto f=style(size,weight,symbol);
-        f->SetTextAlignment(align==Center?DWRITE_TEXT_ALIGNMENT_CENTER:align==Right?DWRITE_TEXT_ALIGNMENT_TRAILING:DWRITE_TEXT_ALIGNMENT_LEADING);
-        dc->DrawText(s.data(),(UINT32)s.size(),f,b.rect(),ink(c,alpha),D2D1_DRAW_TEXT_OPTIONS_CLIP);
+        auto& row=label(s,style(size,weight,symbol),b.w,b.h,align);
+        dc->DrawTextLayout({b.x,b.y},row.layout.Get(),ink(c,alpha),D2D1_DRAW_TEXT_OPTIONS_CLIP);
     }
     void glyph(wchar_t code,Box b,float size=16,Color c=0xd9d9d9,float alpha=1) {
         text(wstring_view(&code,1),b,size,c,Center,400,alpha,true);

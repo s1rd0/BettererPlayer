@@ -85,8 +85,8 @@
         float x=b.x+2+36*smooth(v);
         Box thumb{x,b.y+2,26,26};
         float h=hover(key);
-        g.text(L"WŁ.",{b.x+1,b.y,37,b.h},11,accent,Center,500,smooth((v-.62f)/.38f));
-        g.text(L"WYŁ.",{b.x+28,b.y,36,b.h},11,0xa0a0a0,Center,400,1-smooth(v/.38f));
+        g.text(tr(L"ON"),{b.x+1,b.y,37,b.h},11,accent,Center,500,smooth((v-.62f)/.38f));
+        g.text(tr(L"OFF"),{b.x+28,b.y,36,b.h},11,0xa0a0a0,Center,400,1-smooth(v/.38f));
         g.fill(thumb,blend(0x3c3c3c,accent,v),3);
         if(prefs[P::sheen]&&glassEnabled()){
             g.gradient(thumb,0xfff9ea,0xfff9ea,3,.18f*(.45f+h),0);
@@ -172,7 +172,7 @@
             start=int(end)+1;row++;
         }while(multi&&start<=e.size());
         pop();
-        if(clearable)glyphButton({A::ClearText,int(f)},{b.r()-29,b.cy()-12,24,24},0xe711,L"Wyczyść",12);
+        if(clearable)glyphButton({A::ClearText,int(f)},{b.r()-29,b.cy()-12,24,24},0xe711,tr(L"Clear"),12);
     }
     float beginScroll(Scroll id,Box b,float contentHeight) {
         auto& r=scroll(id);r.box=b;r.visible=true;

@@ -1,12 +1,12 @@
     static wstring navLabel(Nav n){
         switch(n){
-            case Nav::Home:return L"Start";
-            case Nav::Videos:return L"Wideo";
-            case Nav::Music:return L"Muzyka";
-            case Nav::Streams:return L"Sieć";
-            case Nav::Lists:return L"Listy odtwarzania";
-            case Nav::Recent:return L"Ostatnie";
-            default:return L"Dodaj";
+            case Nav::Home:return tr(L"Home");
+            case Nav::Videos:return tr(L"Videos");
+            case Nav::Music:return tr(L"Music");
+            case Nav::Streams:return tr(L"Network");
+            case Nav::Lists:return tr(L"Saved playlists");
+            case Nav::Recent:return tr(L"Recent");
+            default:return tr(L"Add");
         }
     }
     void toggleSide(bool show) {
@@ -47,10 +47,13 @@
         if(busySide&&importAction!=0)return;
         sideItems.clear();busySide=false;
         switch(nav){
-            case Nav::Home:
+            case Nav::Home: {
                 sideItems=prefs.favorites;
-                for(auto& row:queue.items)if(std::find(prefs.favorites.begin(),prefs.favorites.end(),row.path)==prefs.favorites.end())sideItems.push_back(row.path);
+                sideItems.reserve(sideItems.size()+queue.items.size());
+                std::unordered_set<wstring_view> favorites(prefs.favorites.begin(),prefs.favorites.end());
+                for(auto& row:queue.items)if(!favorites.contains(row.path))sideItems.push_back(row.path);
                 break;
+            }
             case Nav::Videos:case Nav::Music: {
                 fs::path dir=nav==Nav::Videos?homeDir:knownMusic;
                 if(nav==Nav::Music&&prefs.directories.size()>1)dir=prefs.directories[1];
@@ -79,7 +82,7 @@
     void readDirectory(Listing list) {
         int use=importAction;importAction=0;busySide=false;
         if(!list.error.empty()){notify(list.error,true);return;}
-        if(list.limited)notify(L"Wczytano pierwsze 20 000 plików.",true);
+        if(list.limited)notify(tr(L"Loaded the first 20,000 files."),true);
         vector<wstring> paths;
         for(auto& f:list.files) {
             if(f.type==FileType::Directory)continue;
@@ -91,14 +94,11 @@
             sideItems=std::move(paths);currentSidePath=list.dir;filterSide();
         }else if(use==3){
             matches.clear();
-            for(int i=0;i<queue.count();i++){
-                if(isURL(queue.items[i].path))continue;
-                for(auto& file:paths)if(matchesSubtitle(queue.items[i].path,file)) {
-                    matches.push_back({i,file,true});break;
-                }
-            }
+            auto results=matchSubtitles(queue,paths);
+            for(int i=0;i<queue.count();i++)
+                if(results[i]>=0)matches.push_back({i,paths[results[i]],true});
             show(Panel::Match,{},0);
-        }else loadPaths(paths,use==2);
+        }else enqueueFiles(paths,use==2,false);
         invalidate();
     }
     void sideThumbnail(const wstring &path,Box b,bool big,bool currentItem) {
@@ -150,27 +150,27 @@
         Box b{flip?sideBox.x:sideBox.x+rail,y,w-rail,sideBox.h};
         sideContent=b;
         Box row{b.x+16,b.y+16,b.w-32,32};
-        glyphButton(A::SideBack,{row.x,row.y,31,32},0xe72b,L"Wstecz",15,false,lastNavIndex>0);
-        glyphButton(A::SideNext,{row.x+34,row.y,31,32},0xe72a,L"Dalej",15,false,lastNavIndex+1<(int)navHistory.size());
+        glyphButton(A::SideBack,{row.x,row.y,31,32},0xe72b,tr(L"Back"),15,false,lastNavIndex>0);
+        glyphButton(A::SideNext,{row.x+34,row.y,31,32},0xe72a,tr(L"Next"),15,false,lastNavIndex+1<(int)navHistory.size());
         wstring heading=navLabel(nav);
         if(expanded&&(nav==Nav::Music||nav==Nav::Videos)&&!currentSidePath.empty())heading+=L"   ›   "+currentSidePath.filename().wstring();
         bool wide=expanded&&b.w>=750;
         g.text(heading,{row.x+73,row.y,row.w-(wide?620.f:158.f),row.h},16,0xcacaca);
-        glyphButton(A::SideExpand,{row.r()-31,row.y,31,32},expanded?0xe73f:0xe8a7,expanded?L"Zwiń bibliotekę":L"Rozwiń bibliotekę",16);
-        iconButton(A::SideAdd,{row.r()-69,row.y,32,32},"menu",L"Opcje biblioteki");
+        glyphButton(A::SideExpand,{row.r()-31,row.y,31,32},expanded?0xe73f:0xe8a7,expanded?tr(L"Collapse library"):tr(L"Expand library"),16);
+        iconButton(A::SideAdd,{row.r()-69,row.y,32,32},"menu",tr(L"Library options"));
         if(!wide)row.y+=44;
         float end=row.r()-(wide?80:0);
         if(wide||sideSearch){
             float fw=wide?min(325.f,b.w*.24f):row.w-110;
-            editor(Field::SideSearch,{end-fw,row.y,fw,33},L"Szukaj",0xe721);
+            editor(Field::SideSearch,{end-fw,row.y,fw,33},tr(L"Search"),0xe721);
             end-=fw+7;
         }else{
-            glyphButton(A::SideSearch,{end-32,row.y,32,32},0xe721,L"Szukaj",16);end-=34;
+            glyphButton(A::SideSearch,{end-32,row.y,32,32},0xe721,tr(L"Search"),16);end-=34;
         }
-        glyphButton(A::SideView,{end-32,row.y,32,32},grid?0xe8fd:0xf0e2,grid?L"Widok listy":L"Widok kafelków",16);
-        glyphButton(A::SideSort,{end-68,row.y,32,32},0xe8cb,L"Zmień kolejność",16,sideDesc);
+        glyphButton(A::SideView,{end-32,row.y,32,32},grid?0xe8fd:0xf0e2,grid?tr(L"List view"):tr(L"Grid view"),16);
+        glyphButton(A::SideSort,{end-68,row.y,32,32},0xe8cb,tr(L"Reverse order"),16,sideDesc);
         if(!sideSearch||wide){
-            auto count=to_wstring(sideVisible.size())+L" poz.";
+            auto count=to_wstring(sideVisible.size())+(sideVisible.size()==1?tr(L" item"):tr(L" items"));
             g.text(count,{wide?end-170:row.x+4,row.y,92,32},14,0x939393,wide?Right:Left);
         }
         separator({b.x+20,row.b()+12,b.w-40,1});
@@ -184,17 +184,17 @@
             Key make=nav==Nav::Lists?Key{A::Show,int(Panel::Playlist)}:Key{A::Show,int(Panel::Network)};
             Box action{list.x+4,top,min(305.f,list.w-10),37};
             react(make,action);g.icon("add",{action.x+2,action.y,32,action.h});
-            g.text(nav==Nav::Lists?L"Utwórz listę":L"Otwórz strumień",{action.x+40,action.y,action.w-44,action.h},14,0xbebebe);
+            g.text(nav==Nav::Lists?tr(L"Create playlist"):tr(L"Open stream"),{action.x+40,action.y,action.w-44,action.h},14,0xbebebe);
             top+=47;
         }
         if(sideVisible.empty()&&!plus){
-            wstring msg=busySide?L"Wczytywanie…":nav==Nav::Recent&&!prefs[P::recent]?L"Historia jest wyłączona":input(Field::SideSearch).text.empty()?L"Brak multimediów":L"Brak wyników";
+            wstring msg=busySide?tr(L"Loading…"):nav==Nav::Recent&&!prefs[P::recent]?tr(L"History is off"):input(Field::SideSearch).text.empty()?tr(L"No media"):tr(L"No results");
             g.text(msg,{list.x+7,top+18,list.w-14,32},14,0x9b9b9b,Center);
             if(!busySide&&input(Field::SideSearch).text.empty()){
                 bool priv=nav==Nav::Recent&&!prefs[P::recent];
                 bool folder=nav==Nav::Videos||nav==Nav::Music;
                 button(priv?Key{A::Preferences,int(Page::Privacy)}:Key{A::Browse,int(folder?Purpose::Library:Purpose::Media)},
-                   {list.cx()-94,top+66,188,34},priv?L"Ustawienia historii":folder?L"Wybierz folder":L"Otwórz plik",true);
+                   {list.cx()-94,top+66,188,34},priv?tr(L"History settings"):folder?tr(L"Choose folder"):tr(L"Open file"),true);
             }
         }
         int first=max(0,int((list.y-top)/cardH)*columns);
@@ -220,12 +220,12 @@
             g.shadow(miniBox,9);g.fill(miniBox,0x1c1c1c,9);g.stroke(miniBox,0x323232,9);
             hit(A::Background,miniBox,{},false);
             Box v{miniBox.x+9,miniBox.y+9,mw-18,(mw-18)*.5625f};
-            movie(v,true);hit(A::MiniPlay,v,L"Wróć do filmu");
+            movie(v,true);hit(A::MiniPlay,v,tr(L"Back to video"));
             if(v.has(mx,my))miniControls(v,false);
             Box timelineRail{v.x,v.b()+5,v.w,13};g.fill(timelineRail,0x090909,3);
             g.fill({timelineRail.x+2,timelineRail.y+2,(timelineRail.w-4)*sat(float(double(position)/max<i64>(1,duration))),9},accent,3,.7f);hit(A::MiniSeek,timelineRail);
             g.text(fileTitle(),{timelineRail.x+6,timelineRail.b()+6,timelineRail.w-46,29},14,0xc9c9c9);
             g.text(timestamp(displayTime)+L"   /   "+timestamp(duration),{timelineRail.x+6,timelineRail.b()+35,timelineRail.w-50,24},13,0x969696);
-            iconButton(A::Queue,{miniBox.r()-47,miniBox.b()-44,36,32},"playlist",L"Kolejka");
+            iconButton(A::Queue,{miniBox.r()-47,miniBox.b()-44,36,32},"playlist",tr(L"Queue"));
         }
     }

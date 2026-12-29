@@ -8,7 +8,7 @@ constexpr wchar_t windowClass[]=L"BettererPlayer.Native.Window";
 struct Args {
     fs::path vlcPath,out,sample;
     vector<wstring> paths;
-    bool test=false,warp=false,smoke=false,showOnboarding=false;
+    bool test=false,warp=false,smoke=false,showOnboarding=false,checkRuntime=false;
     Args() {
         int count=0;auto args=CommandLineToArgvW(GetCommandLineW(),&count);
         if(!args)return;
@@ -20,7 +20,11 @@ struct Args {
             else if(token==L"--sample"&&i+1<count)sample=fs::absolute(args[++i]);
             else
 #endif
-            if(token==L"--vlc-dir"&&i+1<count)vlcPath=fs::absolute(args[++i]);
+            if(token==L"--check-runtime"){
+                checkRuntime=true;
+                if(i+1<count)sample=args[++i];
+            }
+            else if(token==L"--vlc-dir"&&i+1<count)vlcPath=fs::absolute(args[++i]);
             else if(token==L"--warp")warp=true;
             else if(token==L"--welcome")showOnboarding=true;
             else if(!token.starts_with(L"--"))paths.push_back(token);
@@ -43,12 +47,31 @@ LRESULT CALLBACK windowProc(HWND wnd,UINT msg,WPARAM wp,LPARAM lp) noexcept {
         if(!player->ending){
             player->ending=true;
             if(player->testing)std::ofstream(player->testFolder/L"failure.txt")<<e.what();
-            else MessageBoxW(wnd,(L"Nie można kontynuować pracy odtwarzacza.\n"+wide(e.what())).c_str(),Title,MB_OK|MB_ICONERROR);
+            else MessageBoxW(wnd,(tr(L"The player could not continue.\n")+wide(e.what())).c_str(),Title,MB_OK|MB_ICONERROR);
         }
         PostQuitMessage(2);return 0;
     }
 }
+// Smoke-test the actual release executable without a window, audio device,
+// network source or user profile. The input must be a local video.
+int checkRuntime(const fs::path& sample) {
+    std::error_code ec;
+    if(sample.empty()||!fs::is_regular_file(sample,ec))return 2;
+    Engine engine;engine.init(nullptr,true);
+    Settings options;options.set(P::allowNetwork,0);
+    if(!engine.open(fs::absolute(sample).wstring(),options))return 4;
+    auto start=ticks();
+    while(!engine.frames->pending&&ticks()-start<8000){
+        if(engine.state()==libvlc_Error)return 4;
+        std::this_thread::sleep_for(std::chrono::milliseconds(3));
+    }
+    if(!engine.frames->consume())return 4;
+    auto output=GetModuleHandleW(L"libvmem_plugin.dll");
+    auto expected=engine.api.directory/L"plugins"/L"video_output"/L"libvmem_plugin.dll";
+    return output&&fs::equivalent(modulePath(output),expected,ec)?0:5;
+}
 int run(HINSTANCE instance,const Args& args){
+    if(args.checkRuntime)return checkRuntime(args.sample);
     auto app=std::make_unique<Player>();
     app->offscreen=args.test&&!args.smoke;
     app->testFolder=args.out;
@@ -100,8 +123,9 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR,int){
         Args args;
         try{status=run(instance,args);}
         catch(const std::exception &e){
-            if(args.test)std::ofstream(args.out/L"failure.txt")<<e.what();
-            else MessageBoxW(nullptr,(L"Nie udało się uruchomić programu.\n\n"+wide(e.what())).c_str(),Title,MB_OK|MB_ICONERROR);
+            if(args.checkRuntime)status=3;
+            else if(args.test)std::ofstream(args.out/L"failure.txt")<<e.what();
+            else MessageBoxW(nullptr,(tr(L"The player could not start.\n\n")+wide(e.what())).c_str(),Title,MB_OK|MB_ICONERROR);
         }
     }catch(...){status=2;}
     if(SUCCEEDED(com))CoUninitialize();

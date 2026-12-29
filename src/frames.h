@@ -14,7 +14,8 @@ struct Frame {
     Frame(const Frame&)=delete;
 };
 struct VideoMail {
-    HWND wnd=nullptr;
+    std::atomic<HWND> wnd=nullptr;
+    std::atomic<double> firstFrame=0;
     mutable std::mutex guard;
     std::shared_ptr<Frame> latest;
     std::atomic_uint64_t produced=0;
@@ -25,7 +26,7 @@ struct VideoMail {
         explicit Stream(VideoMail* mail):parent(mail){}
     };
     void reset() {
-        std::lock_guard lock(guard);latest.reset();pending=false;
+        std::lock_guard lock(guard);latest.reset();pending=false;firstFrame=0;
     }
     std::shared_ptr<Frame> consume() {
         std::lock_guard lock(guard);pending=false;return std::exchange(latest,{});
@@ -52,8 +53,9 @@ struct VideoMail {
         auto& mail=*static_cast<Stream*>(p)->parent;
         {
             std::lock_guard hold(mail.guard);
+            if(mail.firstFrame.load(std::memory_order_relaxed)==0)mail.firstFrame=ticks();
             mail.latest=*static_cast<std::shared_ptr<Frame>*>(picture);++mail.produced;
         }
-        if(!mail.pending.exchange(true)&&mail.wnd)PostMessageW(mail.wnd,WM_NEW_FRAME,0,0);
+        if(!mail.pending.exchange(true))if(auto window=mail.wnd.load())PostMessageW(window,WM_NEW_FRAME,0,0);
     }
 };

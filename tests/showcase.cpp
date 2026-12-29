@@ -12,6 +12,7 @@ static int walkthrough(fs::path media,fs::path out){
     auto& p=*player;p.offscreen=true;
     p.configure(out/L"test-data",true);
     p.prefs.reset();p.prefs.set(P::volume,35);p.prefs.set(P::osd,0);p.prefs.set(P::hints,0);
+    p.changeSetting(P::language,language::English);
     p.initialize({});p.resize(1280,720,1);
     p.homeDir=p.knownVideo=fs::absolute(media);
     p.now=ticks();p.render();
@@ -25,7 +26,7 @@ static int walkthrough(fs::path media,fs::path out){
         if(auto files=p.folders.poll())p.browser.receive(std::move(*files),L"");
         p.pollThumbnails();p.poll();
     };
-    std::set<wstring> expected={L"Nad jeziorem.mp4",L"O zmierzchu.mp4",L"Północne światło.mp4",L"Słoneczny szlak.mp4",L"Wiatr nad doliną.mp4"};
+    std::set<wstring> expected={L"A Lake at Sunset.mp4",L"Dusk.mp4",L"Northern Lights.mp4",L"Sunlit Trail.mp4",L"Valley Wind.mp4"};
     auto origin=ticks(),started=origin;
     for(int i=0;i<960;++i){
         p.now=origin+i*1000./fps;
@@ -43,7 +44,7 @@ static int walkthrough(fs::path media,fs::path out){
                 action(A::Accept);
                 if(p.queue.count()!=5)throw std::runtime_error("Could not load generated playlist");
                 auto begin=ticks();
-                while(ticks()-begin<4000&&(!p.running||!p.engine.frames.pending)){
+                while(ticks()-begin<4000&&(!p.running||!p.engine.frames->pending)){
                     poll();std::this_thread::sleep_for(std::chrono::milliseconds(4));
                 }
                 if(!p.running)throw std::runtime_error("Could not play sample");

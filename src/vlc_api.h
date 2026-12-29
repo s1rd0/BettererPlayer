@@ -6,17 +6,24 @@
 #include <vlc/libvlc_media_player.h>
 #include <vlc/libvlc_dialog.h>
 
-// Use VideoLAN's signatures directly, while keeping the installed engine replaceable.
+// Load the bundled engine by absolute path, independent of PATH or the working directory.
+inline fs::path modulePath(HMODULE module=nullptr) {
+    wstring path(32768,0);
+    auto n=GetModuleFileNameW(module,path.data(),DWORD(path.size()));
+    if(!n||n>=path.size())throw std::runtime_error("Cannot resolve the module path.");
+    path.resize(n);return path;
+}
 struct VlcApi {
     HMODULE module=nullptr;
     fs::path directory;
+    bool indexed=false;
     VlcApi()=default;
     VlcApi(const VlcApi&)=delete;
     ~VlcApi(){if(module)FreeLibrary(module);}
     template<class P> void resolve(P& function,const char *name) {
         FARPROC p=GetProcAddress(module,name);
         static_assert(sizeof(p)==sizeof(P));
-        if(!p)throw std::runtime_error(string("Brak funkcji ")+name+". Wymagany jest VLC 3.0 x64.");
+        if(!p)throw std::runtime_error(string("Missing libVLC 3.0 function: ")+name);
         memcpy(&function,&p,sizeof(p));
     }
 #define VLC_SYMBOLS(X) \
@@ -118,15 +125,26 @@ struct VlcApi {
 #undef VLC_DECLARE
     void load(const fs::path& chosen={}) {
         if(module)return;
-        directory=chosen.empty()?known(FOLDERID_ProgramFiles)/L"VideoLAN"/L"VLC":chosen;
-        if(!directory.is_absolute()||!fs::is_directory(directory/L"plugins"))
-            throw std::runtime_error("Nie znaleziono katalogu wtyczek VLC 3.0 x64.");
-        auto dll=directory/L"libvlc.dll";
+        directory=chosen.empty()?modulePath().parent_path()/L"runtime":chosen;
+        auto dll=directory/L"libvlc.dll",core=directory/L"libvlccore.dll",plugins=directory/L"plugins";
+        if(!directory.is_absolute()||!fs::is_regular_file(dll)||!fs::is_regular_file(core)||
+           !fs::is_directory(plugins)||!fs::is_regular_file(plugins/L"video_output"/L"libvmem_plugin.dll"))
+            throw std::runtime_error(utf8(tr(L"The playback runtime is missing. Extract the entire ZIP, including the runtime folder.")));
+        if(core.native().size()>=MAX_PATH)
+            throw std::runtime_error(utf8(tr(L"Extract the player to a shorter folder path.")));
+        std::error_code ec;
+        indexed=chosen.empty()&&fs::is_regular_file(directory/L"runtime.json")&&
+                fs::file_size(plugins/L"plugins.dat",ec)>100000&&!ec;
+        // Never mix the app's modules with an unrelated VLC installation.
+        SetEnvironmentVariableW(L"VLC_PLUGIN_PATH",nullptr);
+        SetEnvironmentVariableW(L"VLC_DATA_PATH",nullptr);
         module=LoadLibraryExW(dll.c_str(),nullptr,LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR|LOAD_LIBRARY_SEARCH_SYSTEM32);
-        if(!module)throw std::runtime_error("Nie można wczytać biblioteki libvlc.dll. Użyj VLC 3.0 x64.");
+        auto loadedCore=GetModuleHandleW(L"libvlccore.dll");
+        if(!module||!loadedCore||!fs::equivalent(modulePath(module),dll)||!fs::equivalent(modulePath(loadedCore),core))
+            throw std::runtime_error(utf8(tr(L"Cannot load the x64 playback runtime. Extract the entire ZIP again.")));
         resolve(v_get_version,"libvlc_get_version");
         if(!string_view(v_get_version()).starts_with("3.0."))
-            throw std::runtime_error("Ta wersja odtwarzacza wymaga VLC z serii 3.0 x64.");
+            throw std::runtime_error(utf8(tr(L"This player requires libVLC 3.0 x64.")));
 #define VLC_LOAD(x) resolve(v_##x,"libvlc_" #x);
         VLC_SYMBOLS(VLC_LOAD)
 #undef VLC_LOAD
@@ -135,5 +153,5 @@ struct VlcApi {
     wstring take(char *p) {
         if(!p)return {};auto s=wide(p);v_free(p);return s;
     }
-    wstring version()const {return module?wide(v_get_version()):L"—";}
+    wstring version()const {return module?wide(v_get_version()):L"-";}
 };

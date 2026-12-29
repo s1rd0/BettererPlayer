@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([string]$Toolchain, [switch]$DebugBuild, [switch]$Diagnostics, [string]$Name='BettererPlayer')
+param([string]$Toolchain, [switch]$DebugBuild, [switch]$Diagnostics, [string]$Name='BettererPlayer', [string]$VlcArchive, [switch]$RefreshRuntime)
 $ErrorActionPreference = 'Stop'
 if ($Name -notmatch '^[A-Za-z0-9._-]+$') { throw 'Invalid build name' }
 Push-Location -LiteralPath $PSScriptRoot
@@ -24,6 +24,8 @@ try {
     }
     $null = Get-Command cl.exe, link.exe, rc.exe, fxc.exe
     $null = New-Item -ItemType Directory -Force -Path 'build','dist'
+    $destination=if ($Diagnostics) {'build'} else {'dist'}
+    & ./tools/runtime.ps1 -Destination $destination -Archive $VlcArchive -Refresh:$RefreshRuntime
     foreach ($stage in 'vs','ps') {
         $entry = if ($stage -eq 'vs') {'morph_vertex'} else {'morph_fragment'}
         $sym = 'shock' + $stage.ToUpperInvariant()

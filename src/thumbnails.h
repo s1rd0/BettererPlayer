@@ -32,15 +32,25 @@ struct Thumbnails {
         }
     };
     void start(Engine* e,HWND h){engine=e;wnd=h;worker=std::thread([this]{loop();});}
-    void request(const wstring &path,bool wantPicture,int position=-1) {
-        if(!engine||isURL(path)||path.starts_with(L"\\\\")||!playable(fileType(path)))return;
+    bool request(const wstring &path,bool wantPicture,int position=-1) {
+        if(!engine||isURL(path)||path.starts_with(L"\\\\")||!playable(fileType(path)))return false;
         PreviewData req;req.position=position;req.path=path;req.requestImage=wantPicture;
         std::lock_guard lock(guard);
         if(position>=0) {
             ++hoverGen;std::erase_if(requests,[](const auto& r){return r.position>=0;});
             requests.push_front(std::move(req));
-        }else if(requests.size()<120)requests.push_back(std::move(req));
-        cv.notify_one();
+        }else{
+            // A thumbnail request can upgrade a pending duration lookup. Give
+            // newly visible items priority during fast scrolling.
+            for(auto& pending:requests)if(pending.position<0&&pending.path==path){
+                pending.requestImage|=wantPicture;
+                return true;
+            }
+            if(requests.size()>=120)return false;
+            if(requests.size()<16)requests.push_back(std::move(req));
+            else requests.insert(requests.begin()+(requests.front().position>=0),std::move(req));
+        }
+        cv.notify_one();return true;
     }
     void cancel() {
         std::lock_guard lock(guard);++generation;requests.clear();ready.clear();

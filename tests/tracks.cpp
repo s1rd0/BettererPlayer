@@ -34,7 +34,7 @@ int wmain(int argc,wchar_t**argv){
             };
             dump();
             if(file==1){
-                fs::path other=path.parent_path()/L"Nad jeziorem.en.srt";
+                fs::path other=path.parent_path()/L"A Lake at Sunset.pl.srt";
                 std::cout<<"addition "<<e.addSlave(other.wstring())<<"\n";
                 std::this_thread::sleep_for(std::chrono::milliseconds(220));dump();
             }

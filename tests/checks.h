@@ -14,7 +14,7 @@ struct CheckSuite {
         if(auto result=p.folders.poll())p.browser.receive(std::move(*result),p.input(Field::Filter).text);
         if(auto result=p.libraryReader.poll())p.readDirectory(std::move(*result));
         p.pollThumbnails();
-        if(p.engine.frames.pending||p.animating)p.render();
+        if(p.engine.frames->pending||p.animating)p.render();
     }
     template<typename Fn> bool until(Fn test,int timeout=3000){
         auto start=ticks();
@@ -50,13 +50,17 @@ struct CheckSuite {
     void configuration(){
         auto dir=out/L"roundtrip";
         fs::create_directories(dir);
+        expect(p.engine.api.indexed&&fs::equivalent(p.engine.api.directory,modulePath().parent_path()/L"runtime"),
+               "prebuilt index from the app-local engine");
         Settings s;s.dir=dir;
+        s.set(P::language,language::English);
         s.set(P::speed,146);s.set(P::glassPower,135);s.set(P::motionTime,150);s.eq[9]=-65;
         s.set(P::recent,1);s.set(P::resume,1);s.set(P::restoreQueue,1);
         auto path=file.wstring();s.addRecent(path);s.addRecent(L"https://invalid.test/example");s.session={path,L"https://invalid.test/example"};
         s.resume[path]=12600;s.favorites={path};
         expect(s.save(),"atomic settings write");
         Settings restored;expect(restored.load(dir)&&restored[P::glassPower]==135&&restored[P::motionTime]==150&&restored.eq[9]==-65,"preferences round trip");
+        expect(restored[P::language]==language::English,"language preference round trip");
         expect(restored.recent==vector<wstring>{path}&&restored.session==vector<wstring>{path}&&restored.resume[path]==12600,"URLs excluded from history and restore");
         restored.set(P::recent,0);restored.set(P::restoreQueue,0);restored.set(P::resume,0);restored.save();
         Settings cleared;expect(cleared.load(dir)&&cleared.recent.empty()&&cleared.session.empty()&&cleared.resume.empty(),"privacy switches remove history");
@@ -84,6 +88,27 @@ struct CheckSuite {
         q.erase(0);expect(q.index==1&&q.id()==id,"remove preceding item preserves playing ID");
         expect(q.next(1,s,true)==-1,"stop at end");s.set(P::repeat,1);expect(q.next(1,s,true)==0,"repeat all");
         s.set(P::repeat,2);expect(q.next(1,s,true)==1,"repeat one");
+        q.setDuration(0,6000);q.setDuration(1,3200);q.setDuration(1,3200);
+        expect(q.totalDuration==9200&&q.knownCount==2,"idempotent queue duration updates");
+        q.setDuration(1,4000);q.move(1,0);q.erase(0);
+        expect(q.totalDuration==6000&&q.knownCount==1&&q.items[0].duration==6000,"duration after update, reorder and removal");
+        q.clear();q.add({L"single"});q.setDuration(2,42);
+        expect(q.totalDuration==0&&!q.knownCount,"clear queue and ignore invalid duration targets");
+        q.clear();q.add({L"Film.mp4",L"Film 2.MKV",L"Film3.mp4",L"FILM.mp4",L"https://example.test/Film.mp4"});
+        auto matched=matchSubtitles(q,{L"film.pl.srt",L"Film 2_EN.ass",L"Film30.srt",L"Film.srt"});
+        expect(matched==vector<int>{0,1,-1,0,-1},"subtitle index handles language suffixes, duplicates and ambiguous prefixes");
+        auto folder=dir/L"Browse";
+        fs::create_directories(folder/L"Nested");
+        std::ofstream(folder/L"clip10.mp4")<<"data";
+        std::ofstream(folder/L"clip2.mp4")<<"2";
+        std::ofstream(folder/L"clip2.pl.srt")<<"captions";
+        std::ofstream(folder/L"Nested"/L"clip1.flac")<<"1";
+        Listing request;request.dir=folder;request.mediaOnly=true;
+        auto found=enumerate(request);
+        expect(found.files.size()==2&&found.files[0].name==L"clip2.mp4"&&found.files[1].bytes==4,"single-pass file listing with sizes and natural order");
+        request.recursive=true;found=enumerate(request);
+        expect(found.files.size()==3&&found.files.front().type==FileType::Sound,"recursive folder import filters subtitles");
+        expect(enumerate(request,[]{return true;}).files.empty(),"cancel superseded folder scan");
         for(float scale:{1.f,1.25f,1.5f,2.f}){
             bool valid=true;
             for(int i=0;i<=100;i++){
@@ -111,6 +136,19 @@ struct CheckSuite {
         expect(!p.ui.closing&&std::abs(p.ui.motion.at(p.now)-mid)<.002f,"reverse reopen is continuous");
         settle();
         expect(click({A::Preferences,int(Page::General)})&&p.ui.panel==Panel::Prefs,"menu to preferences");
+        auto original=p.keys.front().key;
+        auto initialCount=p.keys.size();
+        p.keys.front().key={'J',true,true};
+        auto lang=[&](int code,const wchar_t* page,const wchar_t* open){
+            bool selected=click({A::Select,int(P::language)})&&click({A::Pick,code});
+            return selected&&p.prefs[P::language]==code&&p.pageTitle(Page::General)==page&&p.keys.front().name==open;
+        };
+        expect(lang(language::Polish,L"Ogólne",L"Otwórz plik"),"switch interface and shortcut names to Polish");
+        expect(lang(language::English,L"General",L"Open file"),"switch interface and shortcut names to English");
+        expect(p.keys.size()==initialCount&&p.keys.front().key==Binding{'J',true,true},"keep unsaved shortcuts across language changes");
+        p.keys.front().key=original;
+        p.changeSetting(P::language,p.graphics().software?language::Polish:language::English);
+        settle();
         expect(click({A::SettingsPage,int(Page::Glass)},false),"preferences page click");
         p.now=p.tabMotion.start+185;p.render();expect(p.animating&&p.graphics().retainedPage,"page lens retained on GPU");
         snap(L"page-lens");settle();
@@ -121,8 +159,8 @@ struct CheckSuite {
         p.hidePanel();expect(p.ui.panel==Panel::None,"instant close without motion");
         p.prefs.set(P::motion,2);
         p.keyDown('P',true,false,false);settle();expect(p.ui.panel==Panel::Prefs,"Ctrl+P");
-        p.keyDown('F',true,false,false);for(wchar_t c:wstring(L"opóźnienie"))p.typeChar(c);
-        settle();expect(p.findBox({A::Adjust,int(P::subDelay),50}).valid(),"preferences search in Polish");
+        p.keyDown('F',true,false,false);for(wchar_t c:lower(tr(L"Delay")))p.typeChar(c);
+        settle();expect(p.findBox({A::Adjust,int(P::subDelay),50}).valid(),"localized preference search");
         p.cancelCurrent();settle();
         expect(click(A::Gear)&&p.ui.panel==Panel::Quick,"gear opens quick settings");
         expect(click({A::Tab,3})&&p.ui.tab==3,"quick subtitles tab");
@@ -155,7 +193,7 @@ struct CheckSuite {
         p.input(Field::Filter).assign(L"");p.edited(Field::Filter);p.keyDown('L',true,false,false);
         expect(p.edit==Field::Path&&p.input(Field::Path).text==file.parent_path().wstring(),"Ctrl+L selects the full folder path");
         p.keyDown(VK_ESCAPE,false,false,false);settle();
-        expect(p.ui.panel==Panel::Browse&&p.edit==Field::None&&p.browser.trail.size()==1&&p.browser.trail.front().first==L"Wideo","Escape returns to the folder breadcrumbs");
+        expect(p.ui.panel==Panel::Browse&&p.edit==Field::None&&p.browser.trail.size()==1&&p.browser.trail.front().first==tr(L"Videos"),"Escape returns to the folder breadcrumbs");
         int idx=-1;
         for(int i=0;i<int(p.browser.visible.size());++i)if(p.browser.files[p.browser.visible[i]].path==file)idx=i;
         if(!expect(idx>=0,"target file listed"))return;
@@ -171,10 +209,10 @@ struct CheckSuite {
         int subId=-1;
         for(auto& row:p.tracks[0])if(row.id>=0){subId=row.id;break;}
         if(subId>=0){
-            if(file.filename()==L"Nad jeziorem.mp4"){
+            if(file.filename()==L"A Lake at Sunset.mp4"){
                 auto subFiles=p.engine.externalFiles(TrackKind::Sub);
                 auto& subRows=p.tracks[0];
-                expect(subFiles.size()==2&&subRows.size()==3&&subRows[1].name==L"Nad jeziorem.srt"&&subRows[2].name==L"Nad jeziorem.en.srt","automatic subtitle filenames");
+                expect(subFiles.size()==2&&subRows.size()==3&&subRows[1].name==L"A Lake at Sunset.srt"&&subRows[2].name==L"A Lake at Sunset.pl.srt","automatic subtitle filenames");
                 if(subFiles.size()==2&&subRows.size()==3){
                     const int english=subRows[2].id;
                     p.applySub(subFiles[1]);

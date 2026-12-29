@@ -5,13 +5,23 @@
         if(test&&!hasPrefs)prefs.set(P::welcome,1);
         homeDir=prefs.directories.empty()?knownVideo:fs::path(prefs.directories[0]);
         systemAllowsMotion=test||systemMotion();systemUsesLight=!test&&systemLight();
+        language::select(prefs[P::language]);
         initKeys();
         for(size_t i=0;i<toggles.size();++i)toggles[i].direct(float(prefs[P(i)]));
         barsMotion.direct(1);tabMotion.direct(1);testMotion.direct(1);sideMotion.direct(0);
     }
     void initialize(const fs::path &vlcPath,bool gpuTest=false) {
-        engine.init(wnd,testing,vlcPath);
+        // Direct3D and libVLC can initialize independently. Always join before
+        // making either object available to the render loop or preview worker.
+        std::exception_ptr failure;
+        std::jthread loadEngine([&]{
+            auto hr=CoInitializeEx(nullptr,COINIT_MULTITHREADED);
+            try{engine.init(wnd,testing,vlcPath);}catch(...){failure=std::current_exception();}
+            if(SUCCEEDED(hr))CoUninitialize();
+        });
         output=std::make_unique<Renderer>();output->init(wnd,offscreen,gpuTest);
+        loadEngine.join();
+        if(failure)std::rethrow_exception(failure);
         folders.launch(wnd);libraryReader.launch(wnd,WM_MEDIA_READY);thumbs.start(&engine,wnd);
         ready=true;
         resizeWindow();syncPalette();pinWindow();
@@ -107,7 +117,7 @@
             prefs.set(P::maximize,wp.showCmd==SW_SHOWMAXIMIZED);
         }else if(!prefs[P::rememberSize]){prefs.set(P::winW,1280);prefs.set(P::winH,720);prefs.set(P::maximize,0);}
         if(prefs[P::restoreQueue])prefs.session=queue.paths();
-        if(!prefs.save())notify(L"Nie można zapisać ustawień.",true);
+        if(!prefs.save())notify(tr(L"Could not save settings."),true);
         else saveKeys();
         shouldSave=false;saveAt=0;
     }
@@ -214,7 +224,7 @@
             case WM_MEDIA_READY:
                 if(ready)if(auto result=libraryReader.poll())readDirectory(std::move(*result));return 0;
             case WM_META_READY:if(ready)pollThumbnails();return 0;
-            case WM_VLC_NOTICE:if(ready&&!engine.takeNotice().empty())notify(L"VLC zgłosił problem z otwarciem źródła.",true);return 0;
+            case WM_VLC_NOTICE:if(ready&&!engine.takeNotice().empty())notify(tr(L"VLC could not open this source."),true);return 0;
             case WM_PAINT:{
                 PAINTSTRUCT p{};BeginPaint(wnd,&p);
                 try{if(ready&&!offscreen)paintWindow();}

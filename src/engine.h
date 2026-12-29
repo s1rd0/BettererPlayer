@@ -14,7 +14,10 @@ struct MediaInfo {
 };
 struct Engine {
     VlcApi api;
-    VideoMail frames;
+    std::shared_ptr<VideoMail> frames=std::make_shared<VideoMail>();
+    std::array<std::jthread,2> retiring;
+    size_t retireSlot=0;
+    string chosenDevice;
     libvlc_instance_t *vlc=nullptr;
     libvlc_instance_t *styled=nullptr;
     vector<string> styleArgs;
@@ -37,11 +40,15 @@ struct Engine {
         if(styled){api.v_dialog_set_callbacks(styled,nullptr,nullptr);api.v_release(styled);styled=nullptr;}
     }
     void shutdown() {
-        if(mp){api.v_media_player_stop(mp);api.v_media_player_release(mp);mp=nullptr;}
+        if(mp){
+            if(subtitleStarting())finishStartup(mp,*frames);
+            api.v_media_player_stop(mp);api.v_media_player_release(mp);mp=nullptr;
+        }
+        for(auto& job:retiring)if(job.joinable())job.join();
         if(media){api.v_media_release(media);media=nullptr;}
         releaseStyle();
         if(vlc){api.v_dialog_set_callbacks(vlc,nullptr,nullptr);api.v_release(vlc);vlc=nullptr;}
-        frames.reset();
+        frames->reset();
     }
     void report(wstring message) {
         {std::lock_guard lock(noticeLock);notice=std::move(message);}
@@ -49,20 +56,20 @@ struct Engine {
     }
     wstring takeNotice(){std::lock_guard lock(noticeLock);return std::exchange(notice,{});}
     void init(HWND handle,bool dummy=false,const fs::path& directory={}) {
-        wnd=handle;frames.wnd=handle;testing=dummy;
+        wnd=handle;frames->wnd=handle;testing=dummy;
         api.load(directory);
         styleArgs=options(Settings{});
         vlc=makeInstance(styleArgs);
-        if(!vlc) throw std::runtime_error("Nie można uruchomić libVLC. "+ansiId(api.v_errmsg()));
-        api.v_set_user_agent(vlc,"Betterer Player","BettererPlayer/1.0");
+        if(!vlc) throw std::runtime_error(utf8(tr(L"Cannot start libVLC. "))+ansiId(api.v_errmsg()));
+        api.v_set_user_agent(vlc,"Betterer Player","BettererPlayer/1.1.0");
         dialog.pf_display_error=[](void *data,const char* title,const char*) {
-            static_cast<Engine*>(data)->report(title?wide(title):L"Nie można odtworzyć materiału");
+            static_cast<Engine*>(data)->report(title?wide(title):tr(L"Could not play this media"));
         };
         dialog.pf_display_login=[](void *p,libvlc_dialog_id *id,const char*,const char*,const char*,bool) {
-            auto &e=*static_cast<Engine*>(p);e.api.v_dialog_dismiss(id);e.report(L"To źródło wymaga zalogowania.");
+            auto &e=*static_cast<Engine*>(p);e.api.v_dialog_dismiss(id);e.report(tr(L"This source requires a login."));
         };
         dialog.pf_display_question=[](void *p,libvlc_dialog_id *id,const char*,const char*,libvlc_dialog_question_type,const char*,const char*,const char*) {
-            auto &e=*static_cast<Engine*>(p);e.api.v_dialog_dismiss(id);e.report(L"Źródło wymaga dodatkowego potwierdzenia.");
+            auto &e=*static_cast<Engine*>(p);e.api.v_dialog_dismiss(id);e.report(tr(L"This source requires confirmation."));
         };
         dialog.pf_cancel=[](void *p,libvlc_dialog_id *id) {static_cast<Engine*>(p)->api.v_dialog_dismiss(id);};
         api.v_dialog_set_callbacks(vlc,&dialog,this);
@@ -76,6 +83,9 @@ struct Engine {
         vector<string> args={"--ignore-config","--no-media-library","--no-video-title-show","--no-osd",
             "--no-metadata-network-access","--no-video-deco","--no-snapshot-preview","--no-mouse-events",
             "--no-keyboard-events","--no-lua","--quiet","--stats"};
+        // The build produces a relocatable plugin index for the bundled modules.
+        // Fall back to discovery if the index is missing or a custom engine is used.
+        if(api.indexed)args.emplace_back("--no-plugins-scan");
         if(testing)args.emplace_back("--aout=dummy");
         auto num=[&](string key,int n){args.push_back("--"+key+"="+std::to_string(n));};
         num("freetype-rel-fontsize",subSizes[s[P::subSize]]);
@@ -92,9 +102,10 @@ struct Engine {
         vector<const char*> ptr;for(auto& x:args)ptr.push_back(x.c_str());
         return api.v_new(int(ptr.size()),ptr.data());
     }
-    libvlc_media_player_t* createPlayer(libvlc_instance_t* instance) {
+    libvlc_media_player_t* createPlayer(libvlc_instance_t* instance,VideoMail* output=nullptr) {
         auto player=api.v_media_player_new(instance);if(!player)return nullptr;
-        api.v_video_set_callbacks(player,VideoMail::lock,nullptr,VideoMail::display,&frames);
+        if(!chosenDevice.empty())api.v_audio_output_device_set(player,nullptr,chosenDevice.c_str());
+        api.v_video_set_callbacks(player,VideoMail::lock,nullptr,VideoMail::display,output?output:frames.get());
         api.v_video_set_format_callbacks(player,VideoMail::format,VideoMail::clean);
         return player;
     }
@@ -107,7 +118,7 @@ struct Engine {
         auto player=createPlayer(candidate);
         if(!player){if(candidate!=vlc)api.v_release(candidate);return false;}
         if(candidate!=vlc){
-            api.v_set_user_agent(candidate,"Betterer Player","BettererPlayer/1.0");
+            api.v_set_user_agent(candidate,"Betterer Player","BettererPlayer/1.1.0");
             api.v_dialog_set_callbacks(candidate,&dialog,this);
         }
         api.v_media_player_release(mp);releaseStyle();
@@ -123,10 +134,64 @@ struct Engine {
         char* p=api.v_audio_output_device_get(mp);if(!p)return {};
         string out=p;api.v_free(p);return out;
     }
-    void setDevice(int i){if(i>=0&&i<(int)devices.size())api.v_audio_output_device_set(mp,nullptr,devices[i].id.c_str());}
+    void setDevice(int i){
+        if(i<0||i>=(int)devices.size())return;
+        chosenDevice=devices[i].id;
+        api.v_audio_output_device_set(mp,nullptr,chosenDevice.c_str());
+    }
+    // VLC 3's subtitle decoder looks for the video output every 200 ms
+    // (src/input/decoder.c, spu_new_buffer). Tearing the output down during
+    // that first interval can block stop for all 30 retries.
+    static constexpr double subtitleStartupMs=215;
+    bool subtitleStarting()const{
+        if(!media)return false;
+        auto first=frames->firstFrame.load();
+        if(first>0&&ticks()-first>=subtitleStartupMs)return false;
+        auto status=state();
+        return (status==libvlc_Playing||status==libvlc_Paused||status==libvlc_Opening||
+                status==libvlc_Buffering)&&api.v_video_get_spu(mp)>=0;
+    }
+    void finishStartup(libvlc_media_player_t* player,VideoMail& output){
+        auto deadline=ticks()+350;
+        while(!output.firstFrame.load()&&ticks()<deadline)
+            std::this_thread::sleep_for(std::chrono::milliseconds(3));
+        if(auto first=output.firstFrame.load()){
+            double remaining=first+subtitleStartupMs-ticks();
+            if(remaining>0)std::this_thread::sleep_for(std::chrono::duration<double,std::milli>(remaining));
+        }
+        api.v_video_set_spu(player,-1);
+    }
+    bool retireStartingPlayer(){
+        auto next=std::make_shared<VideoMail>();next->wnd=wnd;
+        auto replacement=createPlayer(playbackInstance(),next.get());
+        if(!replacement)return false;
+        // Bound both decoder count and memory during repeated Next commands.
+        // Old callbacks keep their own mailbox until libVLC has joined them.
+        auto& job=retiring[retireSlot++%retiring.size()];
+        if(job.joinable())job.join();
+        frames->wnd=nullptr;
+        auto old=std::exchange(mp,replacement);
+        auto detached=std::exchange(frames,std::move(next));
+        api.v_audio_set_track(old,-1);
+        auto drain=[this,old,detached]{
+            auto hr=CoInitializeEx(nullptr,COINIT_MULTITHREADED);
+            finishStartup(old,*detached);
+            api.v_media_player_stop(old);
+            api.v_media_player_release(old);
+            if(SUCCEEDED(hr))CoUninitialize();
+        };
+        try{job=std::jthread(drain);}catch(const std::system_error&){drain();}
+        return true;
+    }
     void stop(){
-        if(mp&&media)api.v_media_player_stop(mp);
-        frames.reset();
+        if(mp&&media){
+            if(subtitleStarting()){
+                if(retireStartingPlayer())return;
+                finishStartup(mp,*frames);
+            }
+            api.v_media_player_stop(mp);
+        }
+        frames->reset();
     }
     bool open(const wstring &path,const Settings &s) {
         if(!mp||path.empty())return false;
@@ -249,12 +314,12 @@ struct Engine {
         auto first=kind==TrackKind::Sub?api.v_video_get_spu_description(mp):
             kind==TrackKind::Audio?api.v_audio_get_track_description(mp):api.v_video_get_track_description(mp);
         for(auto p=first;p;p=p->p_next) {
-            wstring t=p->i_id==-1?L"Wyłączone":p->psz_name?wide(p->psz_name):L"Ścieżka "+to_wstring(p->i_id+1);
-            if(t.starts_with(L"Track "))t=L"Ścieżka "+t.substr(6);
-            static constexpr std::pair<wstring_view,wstring_view> names[]={
-                {L"[Polish]",L"polski"},{L"[English]",L"angielski"},{L"[German]",L"niemiecki"},
-                {L"[French]",L"francuski"},{L"[Spanish]",L"hiszpański"},{L"[Italian]",L"włoski"},
-                {L"[Ukrainian]",L"ukraiński"},{L"[Japanese]",L"japoński"},{L"[Russian]",L"rosyjski"}
+            wstring t=p->i_id==-1?tr(L"Disabled"):p->psz_name?wide(p->psz_name):tr(L"Track ")+to_wstring(p->i_id+1);
+            if(t.starts_with(L"Track "))t=tr(L"Track ")+t.substr(6);
+            const std::pair<wstring_view,wstring_view> names[]={
+                {L"[Polish]",tr(L"[Polish]")},{L"[English]",tr(L"[English]")},{L"[German]",tr(L"[German]")},
+                {L"[French]",tr(L"[French]")},{L"[Spanish]",tr(L"[Spanish]")},{L"[Italian]",tr(L"[Italian]")},
+                {L"[Ukrainian]",tr(L"[Ukrainian]")},{L"[Japanese]",tr(L"[Japanese]")},{L"[Russian]",tr(L"[Russian]")}
             };
             for(auto [source,label]:names)if(t.ends_with(source)){t.replace(t.size()-source.size(),source.size(),label);break;}
             out.push_back({p->i_id,std::move(t),{}});
@@ -336,7 +401,7 @@ struct Engine {
         for(int i=0;i<total;++i) {
             auto entry=list&&i<n?list[i]:nullptr;
             auto name=entry&&entry->psz_name?trim(wide(entry->psz_name)):wstring{};
-            if(name.empty())name=L"Rozdział "+to_wstring(i+1);
+            if(name.empty())name=tr(L"Chapter ")+to_wstring(i+1);
             result.push_back({std::move(name),entry?entry->i_time_offset:-1});
         }
         if(list)api.v_chapter_descriptions_release(list,n);

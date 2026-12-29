@@ -11,7 +11,7 @@ FF = os.environ.get('FFMPEG_EXE')
 if not FF:
     from imageio_ffmpeg import get_ffmpeg_exe
     FF = get_ffmpeg_exe()
-OUT = ROOT / 'build/Media'
+OUT = ROOT / 'build/samples'
 OUT.mkdir(exist_ok=True, parents=True)
 W, H, fps = 1280, 720, 24
 N = 12 * fps
@@ -114,7 +114,7 @@ def landscape(index, count):
                 frame[yy:yy+2,birdX+distance]=ink
         yield frame.tobytes()
 
-names=['Nad jeziorem','Północne światło','O zmierzchu','Słoneczny szlak','Wiatr nad doliną']
+names=['A Lake at Sunset','Northern Lights','Dusk','Sunlit Trail','Valley Wind']
 for index,name in enumerate(names):
     target=OUT/(name+'.mp4')
     count=N if index==0 else 96+index*24
@@ -127,8 +127,8 @@ for index,name in enumerate(names):
     for frame in landscape(index,count):job.stdin.write(frame)
     job.stdin.close()
     if job.wait():raise SystemExit(job.returncode)
-(OUT/'Nad jeziorem.srt').write_text('1\n00:00:00,100 --> 00:00:05,900\nZachód słońca nad jeziorem.\n\n2\n00:00:06,000 --> 00:00:11,900\nNa wodzie wciąż widać ślady światła.\n',encoding='utf-8-sig')
-(OUT/'Nad jeziorem.en.srt').write_text('1\n00:00:00,100 --> 00:00:05,900\nSunset over the lake.\n\n2\n00:00:06,000 --> 00:00:11,900\nTraces of light remain on the water.\n',encoding='utf-8-sig')
+(OUT/'A Lake at Sunset.pl.srt').write_text('1\n00:00:00,100 --> 00:00:05,900\nZachód słońca nad jeziorem.\n\n2\n00:00:06,000 --> 00:00:11,900\nNa wodzie wciąż widać ślady światła.\n',encoding='utf-8-sig')
+(OUT/'A Lake at Sunset.srt').write_text('1\n00:00:00,100 --> 00:00:05,900\nSunset over the lake.\n\n2\n00:00:06,000 --> 00:00:11,900\nTraces of light remain on the water.\n',encoding='utf-8-sig')
 stress = ROOT / 'build/stress'
 stress.mkdir(exist_ok=True, parents=True)
 chapters = stress / 'chapters.txt'
@@ -144,9 +144,9 @@ def extra(filename, *args):
         return
     print(filename, flush=True)
     subprocess.run([FF, '-hide_banner', '-loglevel', 'error', '-nostdin', '-y',
-                    '-i', str(OUT/'Nad jeziorem.mp4'), *map(str, args), str(dest)], check=True)
+                    '-i', str(OUT/'A Lake at Sunset.mp4'), *map(str, args), str(dest)], check=True)
 
-extra('Rozdziały filmu.mkv', '-i', OUT/'Nad jeziorem.srt', '-i', OUT/'Nad jeziorem.en.srt',
+extra('Rozdziały filmu.mkv', '-i', OUT/'A Lake at Sunset.pl.srt', '-i', OUT/'A Lake at Sunset.srt',
       '-f', 'ffmetadata', '-i', chapters, '-map', '0:v:0', '-map', '0:a:0', '-map', '0:a:0',
       '-map', '1:s', '-map', '2:s', '-map_metadata', '3', '-map_chapters', '3',
       '-metadata:s:a:0', 'language=pol', '-metadata:s:a:1', 'language=eng',

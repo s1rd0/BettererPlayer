@@ -41,8 +41,10 @@
 #include <thread>
 #include <tuple>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
+#include "i18n.h"
 
 #ifdef small
 #undef small
@@ -119,9 +121,6 @@ inline fs::path known(REFKNOWNFOLDERID id) {
     if (SUCCEEDED(SHGetKnownFolderPath(id,KF_FLAG_DONT_VERIFY,nullptr,&p))) {r=p;CoTaskMemFree(p);}
     return r;
 }
-inline fs::path executableDir() {
-    wchar_t p[32768]{}; GetModuleFileNameW(nullptr,p,(DWORD)std::size(p)); return fs::path(p).parent_path();
-}
 inline bool isURL(const wstring &s) {
     auto i=s.find(L"://"); return i!=wstring::npos && i>1 && i<12;
 }
@@ -136,7 +135,7 @@ inline bool discURL(const wstring &s) {
     return s.starts_with(L"dvd:///")||s.starts_with(L"bluray:///")||s.starts_with(L"cdda:///");
 }
 inline wstring displayName(const wstring &s) {
-    if (discURL(s)) return L"Płyta "+s.substr(s.size()>3?s.size()-3:0);
+    if (discURL(s)) return tr(L"Disc ")+s.substr(s.size()>3?s.size()-3:0);
     if (isURL(s)) {
         wstring url = s.substr(s.find(L"://")+3);
         url = url.substr(0,url.find_first_of(L"?#"));
