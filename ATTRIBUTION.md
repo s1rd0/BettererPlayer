@@ -10,16 +10,20 @@ Betterer Player is an independent project distributed under the [GNU General Pub
 
 ## ShockGlass
 
-- The [lens geometry and animation](src/lens.h) are a C++ port of the Shock transitions (GPL 3.0), based on [Impulse](https://github.com/tweak-for-me/impulse). The original Rust implementation is in `crates/shell/src/ui/reveal/lens.rs` and `reveal.rs`. The port supports in-app panels, DPI scaling, reversible transitions and adjustable refraction.
+- The [lens geometry and animation](src/render/lens.rs) adapt the original Rust transitions from Shock (GPL 3.0), based on [Impulse](https://github.com/tweak-for-me/impulse). The original Rust implementation is in `crates/shell/src/ui/reveal/lens.rs` and `reveal.rs`. Betterer Player supports in-app panels, DPI scaling, reversible transitions and adjustable refraction.
 - The [transition shader](shockglass/morph.hlsl) is unchanged from the Direct3D 11 renderer in the GPUI version bundled with tweak-ui. The [integration layer](shockglass/shaders.hlsl) adapts the vertex transform and sampler. See the licenses for [tweak-ui, MIT](licenses/tweak-ui-MIT.txt) and [GPUI, Apache 2.0](licenses/gpui-APACHE.txt).
+
+## Rust
+
+[Cargo.lock](Cargo.lock) records the dependency versions. The [crate notices](licenses/rust-dependencies.txt) are collected from local Cargo packages by [tools/notices.ps1](tools/notices.ps1). The ZIP also includes the Rust standard library copyright notices when supplied with the toolchain.
 
 ## VideoLAN
 
-The player uses the [public libVLC 3.0.24 headers](https://github.com/videolan/vlc/tree/3.0.24/include/vlc) in `vendor/vlc` and dynamically loads libVLC. See the [GNU Lesser General Public License 2.1 or later](licenses/libvlc-LGPL.txt).
+The [Rust bindings](src/engine/api.rs) use the [public libVLC 3.0.24 API](https://github.com/videolan/vlc/tree/3.0.24/include/vlc) and dynamically load the playback libraries. See the [GNU Lesser General Public License 2.1 or later](licenses/libvlc-LGPL.txt).
 
 [The runtime builder](tools/runtime.ps1) extracts unmodified libraries, playback and conversion plugins and supporting files from the [official Windows x64 distribution](https://download.videolan.org/pub/videolan/vlc/3.0.24/win64/vlc-3.0.24-win64.zip). It uses VideoLAN's cache generator to build an index for the included modules. The archive includes VideoLAN's `COPYING.txt`, `AUTHORS.txt`, `THANKS.txt` and `README.txt` under `runtime`. The individual modules and dependencies retain their respective licenses.
 
-The [release page](https://github.com/s1rd0/BettererPlayer/releases) includes the corresponding player source and `vlc-3.0.24.tar.xz`. VideoLAN also hosts the [VLC source archive](https://download.videolan.org/pub/videolan/vlc/3.0.24/vlc-3.0.24.tar.xz) and [dependency sources](https://download.videolan.org/pub/contrib/). The VLC source tree contains build instructions, patches and dependency recipes in `contrib/src`. You can point the player at a replacement libVLC 3.0 x64 build and matching plugins using `--vlc-dir "C:\path\to\runtime"`.
+The [Rust source](https://github.com/s1rd0/BettererPlayer/tree/rust) includes the build and packaging scripts. The packaging script places `vlc-3.0.24.tar.xz` beside the ZIP. VideoLAN hosts the [VLC source archive](https://download.videolan.org/pub/videolan/vlc/3.0.24/vlc-3.0.24.tar.xz) and [dependency sources](https://download.videolan.org/pub/contrib/). The VLC source tree contains build instructions, patches and dependency recipes in `contrib/src`. You can point the player at a replacement libVLC 3.0 x64 build and matching plugins using `--vlc-dir "C:\path\to\runtime"`.
 
 ## Demo
 

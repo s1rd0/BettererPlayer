@@ -12,9 +12,19 @@ An existing FFmpeg executable can be selected with `$env:FFMPEG_EXE`. Both build
 The suite generates silent videos, English and Polish SRT files, a chaptered MKV with multiple tracks and a WAV file. It exercises the offscreen interface, a hidden Win32 window and libVLC. It also converts media to MP4, MP3 and WAV, reopens each file and checks its tracks. Test settings, logs and images stay under `build/`. The suite needs no VLC installation, camera, optical drive or streaming account.
 
 - `-Stress` adds 1080p60 and 4K H.264 playback.
-- `-Warp` repeats the UI suite with Direct3D software rendering. Both paths test switching between English and Polish.
-- `-Preview` creates a 16-second walkthrough under `build/preview/` from the native renderer.
-- `-Benchmark` runs one warm-up and seven measured processes. It prints median times in milliseconds and saves all runs to `build/tests-*/benchmark-ms.csv`.
+- `-Warp` repeats the native window and screenshot tests with Direct3D software rendering. Both rendering paths test English and Polish.
+- `-Preview` creates a 16-second walkthrough at `build/rust-tests/BettererPlayer.mp4` from the native renderer.
+- `-Benchmark` runs one warm-up and seven measured processes. It prints median times in milliseconds and saves all runs to `build/rust-tests/benchmark-ms.csv`.
+
+For a quick check without media or libVLC, use the Windows developer shell and run the following commands.
+
+```powershell
+cargo fmt --all -- --check
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked -- --test-threads=1
+```
+
+The generated media tests use the runtime in `dist/`. They run sequentially because libVLC and the UI language setting share process state. The mouse and keyboard tests click the rendered controls, change tracks while paused, exercise the animation preview and reorder a 10,000-item queue.
 
 ## Reading the benchmark
 
@@ -39,6 +49,6 @@ The last four columns average 120 draws at 1920 × 1080 after eight warm-up draw
 ./tests/portable.ps1
 ```
 
-Generate the sample video first with `./tests/run.ps1` or `py ./tests/make_media.py`. Packaging creates the player ZIP, the matching VLC source archive and `SHA256SUMS.txt` under `dist/`. For offline packaging, pass both `-VlcArchive` and `-VlcSource`.
+Generate the sample video first with `./tests/run.ps1` or `py ./tests/make_media.py`. Packaging creates the player ZIP, the matching VLC source archive and `BettererPlayer-Rust-SHA256SUMS.txt` under `dist/`. For offline packaging, pass both `-VlcArchive` and `-VlcSource`.
 
-The portable test extracts the ZIP to a path containing spaces and non-ASCII characters, sets an unrelated working directory and restricts the child process's search paths. It runs the shipping executable with `--check-runtime` and a local video. The player decodes a frame silently, checks where the core libraries and video output module were loaded from, and exits. The test also checks an incomplete extraction and a missing plugin index. It leaves the host installation and player profile untouched.
+The portable test extracts the ZIP to a path containing spaces and non-ASCII characters, sets an unrelated working directory and restricts the child process's search paths. It runs the shipping executable with `--check-runtime` and a local video. The player decodes a frame silently, checks where the core libraries and video output module were loaded from, and exits. It also runs the hidden window with both rendering paths, checks an incomplete extraction, loads an explicit replacement runtime and tests a missing plugin index. The test removes its own extraction folder on exit. It leaves the host installation and player profile untouched.

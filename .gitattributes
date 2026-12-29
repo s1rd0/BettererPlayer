@@ -1,7 +1,4 @@
 * text=auto eol=lf
-*.cpp text eol=lf
-*.h text eol=lf
-*.inl text eol=lf
 *.hlsl text eol=lf
 shockglass/morph.hlsl -text
 *.ps1 text eol=lf
@@ -11,3 +8,5 @@ shockglass/morph.hlsl -text
 *.ttf binary
 *.mp4 binary
 *.gif binary
+*.rs text eol=lf
+*.toml text eol=lf

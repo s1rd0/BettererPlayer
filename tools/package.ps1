@@ -1,4 +1,5 @@
-# Build the Windows x64 release from the player and a verified VideoLAN archive.
+#Requires -Version 7.0
+# Write the portable archive directly. Do not retain unpacked package copies.
 [CmdletBinding()]
 param([string]$Toolchain, [string]$VlcArchive, [string]$VlcSource)
 $ErrorActionPreference='Stop'
@@ -7,9 +8,10 @@ $root=Split-Path -Parent $PSScriptRoot
 Push-Location -LiteralPath $root
 try {
     & ./build.ps1 -Toolchain $Toolchain -VlcArchive $VlcArchive -RefreshRuntime
-    $exe=Get-Item -LiteralPath 'dist/BettererPlayer.exe'
+    & ./tools/notices.ps1 -Check
+    $exe=Get-Item -LiteralPath 'dist/BettererPlayer-Rust.exe'
     $version=$exe.VersionInfo.ProductVersion
-    if ($version -notmatch '^\d+\.\d+\.\d+$') {throw 'Expected a semantic release version'}
+    if ($version -notmatch '^\d+\.\d+\.\d+(-[a-z0-9.-]+)?$') {throw 'Invalid player version'}
     $runtime=Get-Content -Raw -LiteralPath 'dist/runtime/runtime.json' | ConvertFrom-Json
     $sourceName="vlc-$($runtime.version).tar.xz"
     $sourceSha='e7cab503d1d7d5849b89d2cf0e1ee60d0ef6d012407791b644b9cfc0cc225fdf'
@@ -18,57 +20,73 @@ try {
         if (!(Test-Path -LiteralPath $VlcSource)) {
             $uri="https://download.videolan.org/pub/videolan/vlc/$($runtime.version)/$sourceName"
             $part=Join-Path $root ('build/videolan/'+[guid]::NewGuid().ToString('N')+'.part')
-            Invoke-WebRequest -Uri $uri -OutFile $part -TimeoutSec 300
-            if ((Get-FileHash -LiteralPath $part).Hash -ne $sourceSha) {throw 'VLC source checksum mismatch'}
-            [IO.File]::Move($part,$VlcSource)
+            try {
+                Invoke-WebRequest -Uri $uri -OutFile $part -TimeoutSec 300
+                if ((Get-FileHash -LiteralPath $part).Hash -ne $sourceSha) {throw 'VLC source checksum mismatch'}
+                [IO.File]::Move($part,$VlcSource)
+            } finally {
+                if (Test-Path -LiteralPath $part) { Remove-Item -LiteralPath $part }
+            }
         }
     }
     if ((Get-FileHash -LiteralPath $VlcSource).Hash -ne $sourceSha) {throw "Expected the original $sourceName"}
     $sourcePath=Join-Path $root "dist/$sourceName"
-    if ((Resolve-Path -LiteralPath $VlcSource).Path -ne $sourcePath) {
-        Copy-Item -LiteralPath $VlcSource -Destination $sourcePath -Force
+    if (!(Test-Path -LiteralPath $sourcePath) -or (Get-FileHash -LiteralPath $sourcePath).Hash -ne $sourceSha) {
+        Copy-Item -LiteralPath $VlcSource -Destination $sourcePath
     }
 
-    $work=Join-Path $root ('build/package-'+[guid]::NewGuid().ToString('N').Substring(0,8))
-    $player=Join-Path $work 'BettererPlayer'
-    $null=New-Item -ItemType Directory -Path "$player/licenses" -Force
-    # Deliberately exclude prior releases, test outputs and user profiles.
-    Copy-Item -LiteralPath $exe.FullName,'LICENSE','ATTRIBUTION.md' -Destination $player
-    Copy-Item -LiteralPath 'dist/runtime' -Destination $player -Recurse
-    foreach($name in 'gpui-APACHE.txt','libvlc-LGPL.txt','OFL-Inter.txt','tweak-ui-MIT.txt'){
-        Copy-Item -LiteralPath "licenses/$name" -Destination "$player/licenses"
-    }
-    @"
+    $readme=@"
 Betterer Player $version for Windows x64
 
-Extract the whole ZIP and start BettererPlayer.exe. Keep the runtime folder
-next to it. No separate installation of VLC or a codec pack is required.
+Extract the entire ZIP and run BettererPlayer-Rust.exe. Leave the runtime
+folder beside it. The player includes libVLC $($runtime.version) and works offline.
 
-Drop a file on the window or press Ctrl+O. Press Ctrl+L for the queue,
+Drop a file on the window or press Ctrl+O. Use Ctrl+L for the queue,
 Ctrl+P for Preferences, Ctrl+G for ShockGlass or F1 for all shortcuts.
-Use Preferences > General > Interface language to switch between English
-and Polish. Settings are saved in %LOCALAPPDATA%\BettererPlayer.
+To change between English and Polish, open Preferences > General >
+Interface language. Settings are saved in %LOCALAPPDATA%\BettererPlayer.
 
-Project and release notes
-https://github.com/s1rd0/BettererPlayer/releases/tag/v$version
+Project and Rust source
+https://github.com/s1rd0/BettererPlayer/tree/rust
 
-Player source
-https://github.com/s1rd0/BettererPlayer/archive/refs/tags/v$version.zip
-
-VideoLAN source for the included libVLC $($runtime.version) and plugins
-https://github.com/s1rd0/BettererPlayer/releases/download/v$version/$sourceName
+VideoLAN source for the bundled playback libraries and plugins
+https://download.videolan.org/pub/videolan/vlc/$($runtime.version)/$sourceName
 
 See LICENSE, ATTRIBUTION.md, licenses and runtime/COPYING.txt for credits
 and license texts. This independent project is unaffiliated with VideoLAN.
-"@ | Set-Content -LiteralPath "$player/README.txt" -Encoding utf8NoBOM
-    $zipName='BettererPlayer-Windows-x64.zip'
+"@
+    $zipName='BettererPlayer-Rust-Windows-x64.zip'
     $zipPath=Join-Path $root "dist/$zipName"
-    $tempZip=Join-Path $work $zipName
-    [IO.Compression.ZipFile]::CreateFromDirectory($player,$tempZip,[IO.Compression.CompressionLevel]::Optimal,$true)
-    [IO.File]::Move($tempZip,$zipPath,$true)
+    $tempZip=Join-Path $root ('build/'+[guid]::NewGuid().ToString('N')+'.zip')
+    $prefix='BettererPlayer/'
+    $dist=Join-Path $root 'dist'
+    try {
+        $zip=[IO.Compression.ZipFile]::Open($tempZip,[IO.Compression.ZipArchiveMode]::Create)
+        try {
+            $inputFiles=@($exe) + @(Get-Item -LiteralPath 'LICENSE','ATTRIBUTION.md') +
+                @(Get-Item -LiteralPath 'licenses/gpui-APACHE.txt','licenses/libvlc-LGPL.txt','licenses/OFL-Inter.txt','licenses/tweak-ui-MIT.txt','licenses/rust-dependencies.txt') +
+                @(Get-ChildItem -LiteralPath 'dist/runtime' -File -Recurse)
+            foreach ($item in $inputFiles) {
+                if ($item.LinkType) { throw "Unexpected link at $($item.Name)" }
+                $base=if ($item.FullName.StartsWith($dist+'\')) { $dist } else { $root }
+                $path=[IO.Path]::GetRelativePath($base,$item.FullName).Replace('\','/')
+                $null=[IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip,$item.FullName,$prefix+$path,[IO.Compression.CompressionLevel]::Optimal)
+            }
+            $copyright=Join-Path (rustc.exe --print sysroot) 'share/doc/rust/COPYRIGHT-library.html'
+            if (Test-Path -LiteralPath $copyright) {
+                $null=[IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip,$copyright,$prefix+'licenses/rust-standard-library.html')
+            }
+            $writer=[IO.StreamWriter]::new($zip.CreateEntry($prefix+'README.txt').Open())
+            try { $writer.WriteLine($readme) } finally { $writer.Dispose() }
+        } finally { $zip.Dispose() }
+        [IO.File]::Move($tempZip,$zipPath,$true)
+    } finally {
+        if (Test-Path -LiteralPath $tempZip) { Remove-Item -LiteralPath $tempZip }
+    }
+    $checksums='dist/BettererPlayer-Rust-SHA256SUMS.txt'
     @($zipPath,$sourcePath) | ForEach-Object {
         (Get-FileHash -LiteralPath $_).Hash.ToLowerInvariant()+'  '+[IO.Path]::GetFileName($_)
-    } | Set-Content -Encoding ascii -LiteralPath 'dist/SHA256SUMS.txt'
-    Write-Host "Release $version"
-    Get-Content -LiteralPath 'dist/SHA256SUMS.txt'
+    } | Set-Content -Encoding ascii -LiteralPath $checksums
+    Write-Host "Portable build $version"
+    Get-Content -LiteralPath $checksums
 } finally { Pop-Location }

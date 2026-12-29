@@ -1,6 +1,6 @@
 1 VERSIONINFO
-FILEVERSION 1,1,0,0
-PRODUCTVERSION 1,1,0,0
+FILEVERSION 1,2,0,0
+PRODUCTVERSION 1,2,0,0
 FILEOS 0x40004
 FILETYPE 1
 BEGIN
@@ -9,11 +9,11 @@ BEGIN
         BLOCK "040904B0"
         BEGIN
             VALUE "FileDescription", "Betterer Player"
-            VALUE "FileVersion", "1.1.0"
-            VALUE "InternalName", "BettererPlayer"
-            VALUE "OriginalFilename", "BettererPlayer.exe"
+            VALUE "FileVersion", "1.2.0-dev"
+            VALUE "InternalName", "BettererPlayer-Rust"
+            VALUE "OriginalFilename", "BettererPlayer-Rust.exe"
             VALUE "ProductName", "Betterer Player"
-            VALUE "ProductVersion", "1.1.0"
+            VALUE "ProductVersion", "1.2.0-dev"
         END
     END
     BLOCK "VarFileInfo"
