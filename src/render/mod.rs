@@ -183,6 +183,10 @@ impl Renderer {
         let constants = lens.map(|m| m.constants(self.dpi, self.gpu.viewport(), self.accent));
         self.gpu.compose(constants.as_ref(), fade)
     }
+    pub fn compose_sidebar(&self, b: Rect, t: f32, power: f32) -> Result<()> {
+        let slide = lens::Morph::sidebar(b, self.dpi, self.gpu.viewport(), t, power);
+        self.gpu.compose(Some(&slide), 1.)
+    }
     pub fn end(&self) -> Result<()> {
         self.gpu.end()
     }
@@ -562,6 +566,10 @@ impl Renderer {
     }
 
     pub fn icon(&self, key: &str, b: Rect, alpha: f32, zoom: f32, tint: u32) {
+        let ink = if tint == 0 { 0x999999 } else { tint };
+        if key == "film" {
+            return self.glyph(0xe8b2, b, 21. * zoom, ink, alpha);
+        }
         let Some(img) = self.icons.get(key) else {
             return;
         };
@@ -571,12 +579,8 @@ impl Renderer {
             dest.x = (dest.x * self.dpi).round() / self.dpi;
             dest.y = (dest.y * self.dpi).round() / self.dpi;
             self.dc().SetAntialiasMode(D2D1_ANTIALIAS_MODE_ALIASED);
-            self.dc().FillOpacityMask(
-                img,
-                self.ink(if tint != 0 { tint } else { 0x999999 }, alpha),
-                Some(&dest.native()),
-                None,
-            );
+            self.dc()
+                .FillOpacityMask(img, self.ink(ink, alpha), Some(&dest.native()), None);
             self.dc()
                 .SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
         }

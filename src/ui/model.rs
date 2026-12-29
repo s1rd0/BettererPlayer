@@ -11,7 +11,7 @@ pub enum Panel {
     #[default]
     None,
     Menu,
-    Tracks,
+    Tracks(Kind),
     Quick,
     Queue,
     Prefs,
@@ -30,11 +30,14 @@ pub enum Panel {
     Playlist,
 }
 impl Panel {
-    pub fn modal(self) -> bool {
-        !matches!(
+    pub fn popover(self) -> bool {
+        matches!(
             self,
-            Self::None | Self::Menu | Self::Tracks | Self::Quick | Self::Queue
+            Self::Menu | Self::Tracks(_) | Self::Quick | Self::Queue
         )
+    }
+    pub fn modal(self) -> bool {
+        self != Self::None && !self.popover()
     }
 }
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -309,6 +312,8 @@ pub struct Prompt {
 pub struct Popup {
     pub panel: Panel,
     pub tab: usize,
+    pub queue_from: f32,
+    pub queue_scroll: [f32; 3],
     pub anchor: Rect,
     pub bounds: Rect,
     pub motion: Motion,

@@ -3,7 +3,7 @@
 use super::{Rect, lerp, rect, smooth};
 
 #[repr(C, align(16))]
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Default)]
 pub struct Morph {
     reach: Rect,
     root: Rect,
@@ -24,6 +24,27 @@ pub struct Morph {
 }
 const _: () =
     assert!(std::mem::size_of::<Morph>() == 144 && std::mem::offset_of!(Morph, kept) == 128);
+impl Morph {
+    // The drawer is already laid out at its visible position. Keep its size
+    // and the title bar fixed while ShockGlass refracts the sliding edge.
+    pub(super) fn sidebar(b: Rect, dpi: f32, viewport: Rect, t: f32, power: f32) -> Self {
+        let panel = b.scale(dpi);
+        let margin = 32. * dpi;
+        let reach = rect(panel.x - margin, panel.y, panel.w + 2. * margin, panel.h);
+        Self {
+            reach: reach.intersect(viewport),
+            popup: panel,
+            drop: panel,
+            fill: 1.,
+            reveal: 1.,
+            heat: 4. * t * (1. - t) * power,
+            scale: dpi,
+            kept: viewport,
+            ..Self::default()
+        }
+    }
+}
+
 fn expand(t: f32) -> f32 {
     let t = t.clamp(0., 1.);
     1. - (-6.6 * t).exp() * ((7.4 * t).cos() + 0.6 * (7.4 * t).sin()) * (1. - t * t * t)

@@ -977,6 +977,7 @@ impl Host {
 
 pub fn run(
     dir: Option<&Path>,
+    profile: Option<PathBuf>,
     files: Vec<String>,
     warp: bool,
     welcome: bool,
@@ -984,6 +985,8 @@ pub fn run(
 ) -> Result<()> {
     let mut prefs = if test {
         Settings::default()
+    } else if let Some(path) = profile {
+        Settings::load(path)
     } else {
         let app_data = local_data();
         ensure!(

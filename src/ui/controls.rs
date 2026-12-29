@@ -324,7 +324,7 @@ impl App {
         let end = ((scroll.pos + scroll.area.h) / height).ceil() as usize;
         first.min(n)..end.min(n)
     }
-    pub(super) fn modal(&mut self, g: &G, b: Rect, title: &str) {
+    pub(super) fn modal_frame(&self, g: &G, b: Rect, title: &str) {
         g.shadow(b, 12., 1.);
         g.fill(b, 0x0e0e0e, 12., 1.);
         g.fill(rect(b.x, b.y, b.w, 50.), 0x0a0a0a, 12., 1.);
@@ -337,6 +337,9 @@ impl App {
             0xdfdfdf,
             Left,
         );
+    }
+    pub(super) fn modal(&mut self, g: &G, b: Rect, title: &str) {
+        self.modal_frame(g, b, title);
         self.glyph(
             g,
             A::Back,
@@ -353,18 +356,21 @@ impl App {
         g.fill(rect(b.x, b.y + 30., b.w, 20.), 0x0a0a0a, 0., 1.);
         g.stroke(b, 0x232323, 10., 0.65);
         let width = (b.w - 16.) / names.len() as f32;
+        let position = if self.panel.panel == Panel::Queue {
+            self.queue_position()
+        } else {
+            self.panel.tab as f32
+        };
+        g.fill(
+            rect(b.x + 15. + position * width, b.y + 48., width - 14., 2.),
+            self.accent(),
+            1.,
+            1.,
+        );
         for (i, &(caption, icon)) in names.iter().enumerate() {
             let area = rect(b.x + 8. + i as f32 * width, b.y, width, 50.);
             let active = self.panel.tab == i;
             let k = self.react(A::Tab(i), area, caption);
-            if active {
-                g.fill(
-                    rect(area.x + 7., area.bottom() - 2., area.w - 14., 2.),
-                    self.accent(),
-                    1.,
-                    1.,
-                )
-            }
             let label = tr(caption);
             let extra = if icon > 0 { 24. } else { 0. };
             let text_w = g.measure(label, 12.).min(area.w - extra - 4.);

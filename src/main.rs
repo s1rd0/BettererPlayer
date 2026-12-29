@@ -24,12 +24,19 @@ fn main() -> ExitCode {
     let mut files = vec![];
     let (mut warp, mut welcome, mut test, mut check) = (false, false, false, false);
     let mut dir = None;
+    let mut profile = None;
     while let Some(arg) = args.next() {
         match arg.to_str() {
             Some("--check-runtime") => check = true,
             Some("--window-test") => test = true,
             Some("--warp") => warp = true,
             Some("--welcome") => welcome = true,
+            Some("--profile-dir") => {
+                let Some(path) = args.next().map(PathBuf::from).filter(|p| p.is_absolute()) else {
+                    return ExitCode::from(2);
+                };
+                profile = Some(path);
+            }
             Some("--vlc-dir") => {
                 dir = args.next().map(PathBuf::from);
                 if dir.is_none() {
@@ -53,7 +60,7 @@ fn main() -> ExitCode {
         if test && (files.len() != 1 || !std::path::Path::new(&files[0]).is_file()) {
             return ExitCode::from(2);
         }
-        window::run(dir.as_deref(), files, warp, welcome, test)
+        window::run(dir.as_deref(), profile, files, warp, welcome, test)
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,

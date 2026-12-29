@@ -36,7 +36,7 @@ try {
     $modes = @('--check-runtime','--window-test')
     if ($Warp) {
         $env:BP_WARP = '1'
-        & cargo.exe @tests ui::tests::native_views -- --ignored --test-threads=1
+        & cargo.exe @tests -- --ignored --test-threads=1 ui::tests::native_views ui::tests::independent_track_menus_and_about ui::tests::sidebar_and_queue_slides
         if ($LASTEXITCODE) { throw 'WARP interface test failed' }
         $env:BP_WARP = $null
         $modes += '--window-test --warp'

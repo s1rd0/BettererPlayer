@@ -422,24 +422,31 @@ impl App {
         let queue = rect(b.w - if narrow { 38. } else { 50. }, b.cy() - 16., 30., 32.);
         let gap = if narrow { 35. } else { 42. };
         let gear = queue.offset(-gap - 8., 0.);
-        let tracks = gear.offset(-gap, 0.);
-        let audio = tracks.offset(-gap, 0.);
-        for (box_, panel, tab, name, hint) in [
-            (queue, Panel::Queue, 0, "playlist", "Queue   ·   Ctrl + L"),
-            (gear, Panel::Quick, 0, "settings", "Quick settings"),
-            (tracks, Panel::Tracks, 2, "subtitles", "Subtitles   ·   V"),
-            (audio, Panel::Tracks, 1, "audio", "Audio tracks   ·   B"),
+        let subtitles = gear.offset(-gap, 0.);
+        let audio = subtitles.offset(-gap, 0.);
+        let video = audio.offset(-gap, 0.);
+        for (box_, panel, name, hint) in [
+            (video, Panel::Tracks(Kind::Video), "film", "Video"),
+            (audio, Panel::Tracks(Kind::Audio), "audio", "Audio"),
+            (
+                subtitles,
+                Panel::Tracks(Kind::Sub),
+                "subtitles",
+                "Subtitles",
+            ),
+            (gear, Panel::Quick, "settings", "Quick settings"),
+            (queue, Panel::Queue, "playlist", "Queue   ·   Ctrl + L"),
         ] {
             self.icon(
                 g,
-                A::Show(panel, tab),
+                A::Show(panel, 0),
                 box_,
                 name,
                 hint,
-                self.panel.panel == panel && (panel != Panel::Tracks || self.panel.tab == tab),
+                self.panel.panel == panel,
             );
         }
-        let mut right = audio.x - if narrow { 10. } else { 20. };
+        let mut right = video.x - if narrow { 10. } else { 20. };
         if b.w >= 725. {
             self.volume_bar(g, rect(right - 89., y, 89., 28.));
             right -= 97.
@@ -628,7 +635,7 @@ impl App {
             self.movie(g, self.video, false);
         }
         if side {
-            self.library(g);
+            self.library(g, self.library_bounds());
         }
         if value > 0. {
             self.top_bar(g, rect(0., top - 40., s.w, 40.));
@@ -686,7 +693,7 @@ impl App {
         self.hit(A::Block, b, "");
         match self.panel.panel {
             Panel::Menu => self.menu(g, b),
-            Panel::Tracks => self.tracks(g, b),
+            Panel::Tracks(kind) => self.tracks(g, b, kind),
             Panel::Queue => self.queue_panel(g, b),
             Panel::Quick => self.quick(g, b),
             Panel::Prefs => self.preferences(g, b),
@@ -717,7 +724,13 @@ impl App {
             && self.choice.motion.running(self.now)
             && !panel_move
             && !side_move;
-        let tab_move = popup && !panel_move && !choice_move && self.tab_motion.running(self.now);
+        // Queue pages slide inside one fixed panel. Other views use the
+        // regular whole-panel transition.
+        let tab_move = popup
+            && self.panel.panel != Panel::Queue
+            && !panel_move
+            && !choice_move
+            && self.tab_motion.running(self.now);
         let test_move =
             popup && !panel_move && !tab_move && !choice_move && self.test_motion.running(self.now);
         let view_move = self.side.open
@@ -749,6 +762,7 @@ impl App {
             );
         }
         let mut transition = None;
+        let slide = (side_move && self.glass()).then(|| self.sliding_library(g.dpi));
         if panel_move {
             g.overlay()?;
             transition = Some((
@@ -758,17 +772,14 @@ impl App {
                 10.,
                 false,
             ));
+        } else if let Some(drawer) = slide {
+            g.overlay()?;
+            // Move the controls with the drawer, leaving uncovered video clickable.
+            self.library(g, drawer);
         } else if side_move {
             g.overlay()?;
             self.hits.clear();
             self.main_view(g, true);
-            transition = Some((
-                rect(89., 6., 28., 28.),
-                self.library_bounds(),
-                self.side.motion,
-                4.,
-                true,
-            ));
         } else if tab_move {
             let old = self.panel.tab;
             self.panel.tab = self.previous_tab;
@@ -831,7 +842,15 @@ impl App {
             }
         }
         self.front(g);
-        if let Some((from, to, motion, radius, home)) = transition {
+        if let Some(drawer) = slide {
+            g.compose_sidebar(
+                drawer,
+                self.side.motion.at(self.now),
+                self.prefs[P::GlassPower] as f32 * 0.01,
+            )?;
+        } else if side_move {
+            g.compose(None, smooth(self.side.motion.at(self.now)))?;
+        } else if let Some((from, to, motion, radius, home)) = transition {
             let t = motion.at(self.now);
             let lens = self.glass().then_some(Lens {
                 from,

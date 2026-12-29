@@ -216,7 +216,7 @@ impl App {
             Panel::Playlist => self.playlist_dialog(g, b),
             Panel::Onboard => self.welcome(g, b),
             Panel::About => {
-                self.modal(g, b, "About");
+                self.modal_frame(g, b, "About");
                 let gap = if b.h < 430. { 39. } else { 46. };
                 g.brand(row(6., 70.), 64.);
                 g.text(

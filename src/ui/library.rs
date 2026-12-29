@@ -196,8 +196,14 @@ impl App {
             self.screen.h - 94.,
         )
     }
-    pub(super) fn library(&mut self, g: &G) {
+    pub(super) fn sliding_library(&self, dpi: f32) -> Rect {
         let b = self.library_bounds();
+        let hidden = 1. - smooth(self.side.motion.at(self.now));
+        // Include the shadow and keep text aligned to physical pixels.
+        let dx = ((b.w + 18.) * hidden * dpi).round() / dpi;
+        b.offset(if self.prefs.on(P::SideRight) { dx } else { -dx }, 0.)
+    }
+    pub(super) fn library(&mut self, g: &G, b: Rect) {
         let full = self.side.expanded;
         self.hit(A::Block, b, "");
         if !full {

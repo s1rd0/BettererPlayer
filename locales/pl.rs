@@ -57,7 +57,7 @@ pub fn lookup(text: &str) -> &str {
         "Audio codec" => "Kodek dźwięku",
         "Audio delay" => "Opóźnienie dźwięku",
         "Audio language" => "Język ścieżki",
-        "Audio tracks   ·   B" => "Ścieżki dźwiękowe   ·   B",
+        "Audio settings" => "Ustawienia dźwięku",
         "Auto" => "Automatyczny",
         "Auto-hide controls in windowed mode" => "Ukrywaj paski także w oknie",
         "Automatic" => "Automatyczne",
@@ -484,7 +484,6 @@ pub fn lookup(text: &str) -> &str {
         "Show controls in full screen" => "Pokaż paski w trybie pełnoekranowym",
         "Show file extension in title" => "Pokazuj rozszerzenie w tytule",
         "Show media information and statistics" => "Pokaż parametry i statystyki",
-        "Show preferences" => "Pokaż preferencje",
         "Show subtitles" => "Pokazuj napisy",
         "Show subtitles 50 ms earlier" => "Przyspiesz napisy o 50 ms",
         "Show subtitles 50 ms later" => "Opóźnij napisy o 50 ms",
@@ -528,7 +527,7 @@ pub fn lookup(text: &str) -> &str {
         "Subtitle language" => "Język napisów",
         "Subtitles" => "Napisy",
         "Subtitles   " => "Napisy   ",
-        "Subtitles   ·   V" => "Napisy   ·   V",
+        "Subtitle settings" => "Ustawienia napisów",
         "Subtitles added" => "Dodano napisy",
         "Supported sources   ·   HTTP(S), RTSP, RTMP, RTP, UDP, MMS, SRT and FTP" => {
             "Obsługiwane źródła   ·   HTTP(S), RTSP, RTMP, RTP, UDP, MMS, SRT i FTP"
@@ -609,6 +608,7 @@ pub fn lookup(text: &str) -> &str {
         "Video codec" => "Kodek obrazu",
         "Video filters" => "Filtry obrazu",
         "Video fit" => "Dopasowanie obrazu",
+        "Video settings" => "Ustawienia obrazu",
         "Videos" => "Wideo",
         "Videos    " => "Wideo    ",
         "Volume" => "Głośność",

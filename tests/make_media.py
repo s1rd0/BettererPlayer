@@ -138,9 +138,9 @@ chapters.write_text(
             for i, title in enumerate(('Na brzegu', 'W górach', 'Zachód słońca'))),
     encoding='utf-8')
 
-def extra(filename, *args):
+def extra(filename, *args, refresh=False):
     dest = stress / filename
-    if dest.exists() and dest.stat().st_size > 10000:
+    if not refresh and dest.exists() and dest.stat().st_size > 10000:
         return
     print(filename, flush=True)
     subprocess.run([FF, '-hide_banner', '-loglevel', 'error', '-nostdin', '-y',
@@ -154,7 +154,8 @@ extra('Rozdziały filmu.mkv', '-i', OUT/'A Lake at Sunset.pl.srt', '-i', OUT/'A 
       '-c', 'copy', '-c:s', 'srt')
 extra('Próba audio.wav', '-vn', '-c:a', 'pcm_s16le')
 if '--stress' in sys.argv:
-    for name, height, rate in [('1080p60 H264.mp4', 1080, 60), ('4K H264.mp4', 2160, 24)]:
-        extra(name, '-t', '6', '-vf', f'scale=-2:{height},fps={rate}', '-c:v', 'libx264',
-              '-preset', 'veryfast', '-crf', '18', '-c:a', 'copy')
+    # Rebuild both comparison inputs so stale clips cannot change the workload.
+    for name, height, rate, quality in [('1080p60 H264.mp4', 1080, 60, 19), ('4K H264.mp4', 2160, 24, 18)]:
+        extra(name, '-t', '7', '-vf', f'scale=-2:{height},fps={rate}', '-c:v', 'libx264',
+              '-preset', 'veryfast', '-crf', quality, '-c:a', 'copy', refresh=True)
 print('OK')

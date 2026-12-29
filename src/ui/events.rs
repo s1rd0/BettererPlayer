@@ -537,7 +537,9 @@ impl App {
         let hit = self.hit_at(x, y);
         if !self.choice.options.is_empty() && !self.choice.bounds.inside(x, y) {
             self.choice = Choice::default();
-            return;
+            if !matches!(hit.key, A::Show(Panel::Tracks(_), _)) {
+                return;
+            }
         }
         if self.panel.panel != Panel::None
             && !self.panel.closing
@@ -547,10 +549,7 @@ impl App {
             if self.panel.panel.modal() {
                 return;
             }
-            if !matches!(
-                hit.key,
-                A::Show(Panel::Menu | Panel::Quick | Panel::Tracks | Panel::Queue, _)
-            ) {
+            if !matches!(hit.key, A::Show(p, _) if p.popover()) {
                 self.hide(false);
                 if matches!(hit.key, A::Video | A::None) {
                     return;

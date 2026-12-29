@@ -475,15 +475,8 @@ impl App {
             A::Window(op) => self.ops.push(op),
             A::Shortcut(k) => self.shortcut(k),
             A::Show(p, tab) => {
-                if self.panel.panel == p
-                    && !self.panel.closing
-                    && matches!(p, Panel::Menu | Panel::Quick | Panel::Tracks | Panel::Queue)
-                {
-                    if p == Panel::Tracks && tab != self.panel.tab {
-                        self.set_tab(tab, b)
-                    } else {
-                        self.hide(false)
-                    }
+                if self.panel.panel == p && !self.panel.closing && p.popover() {
+                    self.hide(false)
                 } else {
                     if p == Panel::Playlist {
                         self.playlist = self.queue.paths();

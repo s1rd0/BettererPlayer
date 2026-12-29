@@ -21,7 +21,7 @@ impl App {
                     ht,
                 )
             }
-            Panel::Tracks => popover(524.),
+            Panel::Tracks(kind) => popover((123. + self.track_height(kind)).min(524.)),
             Panel::Quick | Panel::Queue => popover(946.),
             Panel::Prefs => center(1046., 864.),
             Panel::Browse | Panel::Match | Panel::Help => center(1046., 800.),
@@ -79,9 +79,9 @@ impl App {
             self.scroll(sc).pos = 0.
         }
         match p {
-            Panel::Tracks | Panel::Quick => {
+            Panel::Tracks(_) | Panel::Quick => {
                 self.engine.send(Command::Refresh);
-                if p == Panel::Tracks && tab == 1 {
+                if p == Panel::Tracks(Kind::Audio) {
                     self.engine.send(Command::Devices)
                 }
             }
@@ -177,29 +177,31 @@ impl App {
         }
         self.test_motion.direct(1.);
         self.previous_tab = self.panel.tab;
+        if self.panel.panel == Panel::Queue {
+            // Retarget from the current position if another tab is pressed mid-slide.
+            self.panel.queue_from = self.queue_position();
+            self.panel.queue_scroll[self.previous_tab] = self.scrolls[Scroll::Content as usize].pos;
+            self.scroll(Scroll::Content).pos = self.panel.queue_scroll[tab];
+        } else {
+            self.scroll(Scroll::Content).pos = 0.;
+        }
         self.panel.tab = tab;
         self.tab_origin = if anchor.valid() {
             anchor
         } else {
             self.panel.anchor
         };
-        self.tab_motion.open(
-            self.now,
-            self.ms(if self.panel.panel == Panel::Prefs {
-                418.
-            } else {
-                300.
-            }),
-        );
-        self.scroll(Scroll::Content).pos = 0.;
+        let duration = match self.panel.panel {
+            Panel::Prefs => 418.,
+            Panel::Queue => 260. * (tab as f32 - self.panel.queue_from).abs().sqrt() as f64,
+            _ => 300.,
+        };
+        self.tab_motion.open(self.now, self.ms(duration));
         self.focus = A::None;
         self.field = Field::None;
         self.choice = Choice::default();
         if self.panel.panel == Panel::Prefs {
             self.page = Page::ALL[tab.min(Page::About as usize)]
-        }
-        if self.panel.panel == Panel::Tracks && tab == 1 {
-            self.engine.send(Command::Devices)
         }
         self.dirty = true
     }
@@ -340,30 +342,30 @@ impl App {
             false,
         )
     }
-    pub(super) fn tracks(&mut self, g: &G, b: Rect) {
-        self.tabs(
-            g,
-            b,
-            &[("Video", 0xe8b2), ("Audio", 0xe767), ("Subtitles", 0xe7f0)],
-        );
-        let tab = self.panel.tab;
-        let kind = [Kind::Video, Kind::Audio, Kind::Sub][tab];
+    fn track_height(&self, kind: Kind) -> f32 {
+        let rows = self.state.tracks(kind);
+        let compact = self.screen.h < 500.;
+        let heading = if compact { 0. } else { 44. };
+        let extra = match kind {
+            Kind::Sub if rows.iter().any(|r| !r.external.is_empty()) => 44. + 48.,
+            Kind::Sub => 88. + 48.,
+            Kind::Audio => 44. + self.devices.len().max(1) as f32 * 44. + 88.,
+            Kind::Video => heading + 34.,
+        };
+        heading + 44. * rows.len().max(1) as f32 + 21. + extra + 12.
+    }
+    pub(super) fn tracks(&mut self, g: &G, b: Rect, kind: Kind) {
+        let (page, settings) = match kind {
+            Kind::Video => (Page::Video, "Video settings"),
+            Kind::Audio => (Page::Sound, "Audio settings"),
+            Kind::Sub => (Page::Subs, "Subtitle settings"),
+        };
+        self.modal(g, b, page.title());
         let details = self.state.details.clone();
         let rows = &details.tracks[kind as usize];
         let selected = self.state.selected(kind);
         let external = kind == Kind::Sub && rows.iter().any(|r| !r.external.is_empty());
-        let extra = match kind {
-            Kind::Sub => {
-                if external {
-                    48.
-                } else {
-                    92.
-                }
-            }
-            Kind::Audio => self.devices.len().max(1) as f32 * 44. + 88.,
-            Kind::Video => 34.,
-        };
-        let h = 121. + 44. * rows.len().max(1) as f32 + extra;
+        let h = self.track_height(kind);
         let mut y = self.begin_scroll(g, Scroll::Content, rect(b.x, b.y + 56., b.w, b.h - 123.), h);
         let heading = |name: &str, y: f32| {
             g.text(
@@ -375,15 +377,11 @@ impl App {
             )
         };
         let row = |y| rect(b.x + 12., y, b.w - 26., 43.);
-        heading(
-            if external {
-                "Subtitles"
-            } else {
-                "Tracks in this file"
-            },
-            y,
-        );
-        y += 44.;
+        let compact = self.screen.h < 500.;
+        if !compact {
+            heading("Tracks in this file", y);
+            y += 44.;
+        }
         if rows.is_empty() {
             g.text(
                 tr(if self.active() {
@@ -492,11 +490,18 @@ impl App {
                 self.sync_line(g, inner(y + 50., 38.), P::AudioDelay);
             }
             Kind::Video => {
-                heading("Video fit", y);
+                let fit = if compact {
+                    let line = inner(y, 34.);
+                    g.text(tr("Video fit"), line, 13., 0x949494, Left);
+                    rect(line.right() - 198., line.y, 198., line.h)
+                } else {
+                    heading("Video fit", y);
+                    inner(y + 44., 34.)
+                };
                 self.drop_down(
                     g,
                     A::Choose(P::Fit),
-                    inner(y + 44., 34.),
+                    fit,
                     option(P::Fit, self.prefs[P::Fit]),
                 );
             }
@@ -504,10 +509,18 @@ impl App {
         self.end_scroll(g, Scroll::Content);
         self.button(
             g,
-            A::Prefs([Page::Video, Page::Sound, Page::Subs][tab]),
+            A::Prefs(page),
             rect(b.x + 20., b.bottom() - 52., b.w - 40., 32.),
-            "Show preferences",
+            settings,
             false,
+        )
+    }
+
+    pub(super) fn queue_position(&self) -> f32 {
+        render::lerp(
+            self.panel.queue_from,
+            self.panel.tab as f32,
+            smooth(self.tab_motion.at(self.now)),
         )
     }
 
@@ -521,8 +534,44 @@ impl App {
                 ("Chapters", 0xe8fd),
             ],
         );
+        let active = self.panel.tab;
+        if !self.tab_motion.running(self.now) {
+            self.queue_page(g, b, active);
+            return;
+        }
+
+        // Paint only the visible pages. Keep the title, border and shadow
+        // stationary and never dispatch a click to a departing page.
+        let position = self.queue_position();
+        let body = rect(b.x + 1., b.y + 50., b.w - 2., b.h - 51.);
+        self.push_clip(g, body);
+        for page in 0..self.panel.queue_scroll.len() {
+            let distance = page as f32 - position;
+            if distance.abs() >= 1. {
+                continue;
+            }
+            let dx = (distance * b.w * g.dpi).round() / g.dpi;
+            let area = b.offset(dx, 0.);
+            let hits = self.hits.len();
+            let saved = *self.scroll(Scroll::Content);
+            if page != active {
+                self.scroll(Scroll::Content).pos = self.panel.queue_scroll[page];
+            }
+            self.queue_page(g, area, page);
+            if page != active {
+                self.hits.truncate(hits);
+                *self.scroll(Scroll::Content) = saved;
+            } else {
+                let scroll = self.scroll(Scroll::Content);
+                scroll.area = scroll.area.intersect(body);
+            }
+        }
+        self.pop_clip(g);
+    }
+
+    fn queue_page(&mut self, g: &G, b: Rect, page: usize) {
         let row = rect(b.x + 20., b.y + 66., b.w - 40., 34.);
-        if self.panel.tab == 0 {
+        if page == 0 {
             let x = row.right() - 32.;
             let tool = |offset| rect(x - offset, row.y, 32., 32.);
             self.icon(
@@ -716,7 +765,7 @@ impl App {
                 false,
             );
         } else {
-            let marks = self.panel.tab == 1;
+            let marks = page == 1;
             if marks {
                 self.edit_field(
                     g,

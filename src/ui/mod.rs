@@ -501,8 +501,7 @@ impl App {
             3 => self.panel.panel == Panel::Prefs && self.find(A::Prefs(Page::Glass)).valid(),
             4 => self.panel.panel == Panel::Queue && self.find(A::QueueItem(0)).valid(),
             5 => {
-                self.panel.panel == Panel::Tracks
-                    && self.panel.tab == 2
+                self.panel.panel == Panel::Tracks(Kind::Sub)
                     && self.find(A::Browse(Purpose::Subtitle)).valid()
             }
             _ => self.panel.panel == Panel::None,

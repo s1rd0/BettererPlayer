@@ -125,7 +125,7 @@ fn native_views() -> Result<()> {
         (Panel::Menu, 0, "menu"),
         (Panel::Prefs, 0, "preferences"),
         (Panel::Prefs, 2, "glass"),
-        (Panel::Tracks, 2, "tracks"),
+        (Panel::Tracks(Kind::Sub), 0, "tracks"),
         (Panel::Quick, 0, "quick"),
         (Panel::Help, 0, "help"),
         (Panel::About, 0, "about"),
@@ -161,7 +161,7 @@ fn native_views() -> Result<()> {
     app.pause(true);
     until(&mut app, &mut g, |a, _| a.state.status == Status::Paused)?;
     snap(&mut app, &mut g, "movie")?;
-    app.show(Panel::Tracks, 2, Rect::default());
+    app.show(Panel::Tracks(Kind::Sub), 0, Rect::default());
     snap(&mut app, &mut g, "subtitles")?;
     app.show(Panel::Queue, 0, Rect::default());
     snap(&mut app, &mut g, "queue")?;
@@ -183,7 +183,9 @@ fn native_views() -> Result<()> {
         Panel::Quick,
         Panel::Prefs,
         Panel::Queue,
-        Panel::Tracks,
+        Panel::Tracks(Kind::Video),
+        Panel::Tracks(Kind::Audio),
+        Panel::Tracks(Kind::Sub),
         Panel::Browse,
         Panel::Network,
         Panel::Help,
@@ -225,6 +227,170 @@ fn click(app: &mut App, g: &mut G, key: A, double: bool) -> Result<()> {
     app.mouse_up(g, b.cx(), b.cy());
     app.render(g)
 }
+#[test]
+#[ignore = "requires generated media and runtime"]
+fn independent_track_menus_and_about() -> Result<()> {
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::VK_ESCAPE;
+    let _com = engine::Apartment::new();
+    let (mut app, mut g) = make(std::env::var_os("BP_WARP").is_some())?;
+    app.setting(P::Language, 2);
+    for (width, height, dpi) in [(640, 420, 1.), (1280, 720, 1.), (1600, 900, 1.25)] {
+        app.resize(&mut g, width, height, dpi)?;
+        app.render(&mut g)?;
+        let mut last = app.find(A::Mute).right();
+        for (kind, page, label) in [
+            (Kind::Video, Page::Video, "video"),
+            (Kind::Audio, Page::Sound, "audio"),
+            (Kind::Sub, Page::Subs, "subtitles"),
+        ] {
+            let item = A::Show(Panel::Tracks(kind), 0);
+            let area = app.find(item);
+            assert!(area.x > last && area.right() < app.find(A::Show(Panel::Quick, 0)).x);
+            last = area.right();
+            click(&mut app, &mut g, item, false)?;
+            assert_eq!(app.panel.panel, Panel::Tracks(kind));
+            assert_eq!(app.panel.anchor, area);
+            assert!(!app.hits.iter().any(|h| matches!(h.key, A::Tab(_))));
+            assert!(app.find(A::Prefs(page)).valid());
+            assert!(app.find(A::Back).valid());
+            assert_eq!(app.find(A::Choose(P::Fit)).valid(), kind == Kind::Video);
+            if kind == Kind::Video {
+                assert_eq!(app.find(A::Choose(P::Fit)).h, 34.);
+            }
+            assert_eq!(app.find(A::RefreshDevices).valid(), kind == Kind::Audio);
+            assert_eq!(app.find(A::StartMatch).valid(), kind == Kind::Sub);
+            if dpi == 1. {
+                snap(&mut app, &mut g, &format!("pl-{label}-{width}"))?;
+            }
+            if kind == Kind::Video {
+                click(&mut app, &mut g, A::Choose(P::Fit), false)?;
+                assert!(!app.choice.options.is_empty());
+            }
+        }
+        click(
+            &mut app,
+            &mut g,
+            A::Show(Panel::Tracks(Kind::Sub), 0),
+            false,
+        )?;
+        assert_eq!(app.panel.panel, Panel::None);
+        for (kind, page) in [
+            (Kind::Video, Page::Video),
+            (Kind::Audio, Page::Sound),
+            (Kind::Sub, Page::Subs),
+        ] {
+            click(&mut app, &mut g, A::Show(Panel::Tracks(kind), 0), false)?;
+            click(&mut app, &mut g, A::Prefs(page), false)?;
+            assert_eq!(app.page, page);
+            app.hide(true);
+            app.render(&mut g)?;
+        }
+        click(&mut app, &mut g, A::Show(Panel::About, 0), false)?;
+        assert!(!app.find(A::Back).valid());
+        assert_eq!(app.hits.iter().filter(|h| h.key == A::Close).count(), 1);
+        if dpi == 1. {
+            snap(&mut app, &mut g, &format!("pl-about-{width}"))?;
+        }
+        click(&mut app, &mut g, A::Close, false)?;
+        assert_eq!(app.panel.panel, Panel::None);
+        click(&mut app, &mut g, A::Show(Panel::About, 0), false)?;
+        app.key(&g, VK_ESCAPE, Modifiers::default(), false, 0);
+        assert_eq!(app.panel.panel, Panel::None);
+    }
+    settings::language(1);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires generated media and runtime"]
+fn sidebar_and_queue_slides() -> Result<()> {
+    let _com = engine::Apartment::new();
+    let (mut app, mut g) = make(std::env::var_os("BP_WARP").is_some())?;
+    app.setting(P::Language, 2);
+    app.system_motion = true;
+    app.prefs.set(P::Hints, 0);
+    app.prefs.set(P::Thumbnails, 0);
+    app.render(&mut g)?;
+    for right in [false, true] {
+        app.prefs.set(P::SideRight, i32::from(right));
+        click(&mut app, &mut g, A::Sidebar, false)?;
+        app.leave();
+        app.render(&mut g)?;
+        let first = g.read()?;
+        let target = app.library_bounds();
+        let initial = app.sliding_library(g.dpi);
+        assert!(if right {
+            initial.x >= app.screen.w
+        } else {
+            initial.right() <= 0.
+        });
+        app.now += 209.;
+        snap(
+            &mut app,
+            &mut g,
+            if right { "slide-right" } else { "slide-left" },
+        )?;
+        let mid = app.sliding_library(g.dpi);
+        assert_eq!((mid.y, mid.h, mid.w), (target.y, target.h, target.w));
+        let part = mid.intersect(app.screen);
+        assert!((190. ..220.).contains(&part.w));
+        assert_ne!(app.hit_at(part.cx(), part.cy()).key, A::Video);
+        assert_eq!(app.hit_at(target.cx(), target.cy()).key, A::Video);
+        let frame = g.read()?;
+        assert!(first[..40 * 1280 * 4] == frame[..40 * 1280 * 4]);
+        assert!(first[666 * 1280 * 4..] == frame[666 * 1280 * 4..]);
+        // The entire height arrives together, not just the top of the panel.
+        for y in [67usize, 355, 635] {
+            let i = (y * 1280 + part.cx() as usize) * 4;
+            assert_ne!(first[i..i + 3], frame[i..i + 3]);
+        }
+        click(&mut app, &mut g, A::Sidebar, false)?;
+        assert_eq!(app.sliding_library(g.dpi), mid);
+        app.now += 75.;
+        app.render(&mut g)?;
+        assert!(app.sliding_library(g.dpi).intersect(app.screen).w < part.w);
+        app.now += 300.;
+        app.update(&mut g)?;
+        app.render(&mut g)?;
+        assert!(!app.side.open && !app.side.motion.running(app.now));
+    }
+
+    large_queue(&mut app);
+    app.render(&mut g)?;
+    app.scroll(Scroll::Content).set(46. * 125.);
+    app.render(&mut g)?;
+    let bounds = app.panel.bounds;
+    assert!(app.find(A::QueueItem(125)).valid());
+    click(&mut app, &mut g, A::Tab(1), false)?;
+    app.now += 130.;
+    snap(&mut app, &mut g, "queue-slide")?;
+    assert_eq!(app.panel.bounds, bounds);
+    assert!((app.queue_position() - 0.5).abs() < 0.001);
+    assert!(!app.find(A::QueueItem(125)).valid());
+    assert!(app.find(A::Edit(Field::MarkName)).x > bounds.cx());
+    let position = app.queue_position();
+    click(&mut app, &mut g, A::Tab(0), false)?;
+    assert_eq!(app.queue_position(), position);
+    app.now += 300.;
+    app.render(&mut g)?;
+    assert_eq!(app.queue_position(), 0.);
+    assert!(app.find(A::QueueItem(125)).valid());
+    assert_eq!(app.scroll(Scroll::Content).pos, 125. * 46.);
+    for tab in [2, 1, 0] {
+        click(&mut app, &mut g, A::Tab(tab), false)?;
+        app.now += 460.;
+        app.render(&mut g)?;
+        assert_eq!(app.queue_position(), tab as f32);
+        assert_eq!(app.panel.bounds, bounds);
+    }
+    app.system_motion = false;
+    click(&mut app, &mut g, A::Tab(1), false)?;
+    assert_eq!(app.queue_position(), 1.);
+    assert!(!app.tab_motion.running(app.now));
+    settings::language(1);
+    Ok(())
+}
+
 #[test]
 #[ignore = "requires generated media and runtime"]
 fn pointer_and_keyboard() -> Result<()> {
@@ -272,8 +438,8 @@ fn pointer_and_keyboard() -> Result<()> {
     app.pause(true);
     until(&mut app, &mut g, |a, _| a.state.status == Status::Paused)?;
     app.render(&mut g)?;
-    let subtitle = A::Show(Panel::Tracks, 2);
-    let audio = A::Show(Panel::Tracks, 1);
+    let subtitle = A::Show(Panel::Tracks(Kind::Sub), 0);
+    let audio = A::Show(Panel::Tracks(Kind::Audio), 0);
     click(&mut app, &mut g, subtitle, false)?;
     let id = app
         .state
@@ -286,9 +452,17 @@ fn pointer_and_keyboard() -> Result<()> {
     until(&mut app, &mut g, |a, _| a.state.selected(Kind::Sub) == id)?;
     assert_eq!(app.state.status, Status::Paused);
     click(&mut app, &mut g, audio, false)?;
-    assert_eq!(app.panel.tab, 1);
+    assert_eq!(app.panel.panel, Panel::Tracks(Kind::Audio));
+    click(
+        &mut app,
+        &mut g,
+        A::Show(Panel::Tracks(Kind::Video), 0),
+        false,
+    )?;
+    assert_eq!(app.panel.panel, Panel::Tracks(Kind::Video));
+    assert!(app.find(A::Choose(P::Fit)).valid());
     click(&mut app, &mut g, subtitle, false)?;
-    assert_eq!(app.panel.tab, 2);
+    assert_eq!(app.panel.panel, Panel::Tracks(Kind::Sub));
     click(&mut app, &mut g, subtitle, false)?;
     assert_eq!(app.panel.panel, Panel::None);
     click(&mut app, &mut g, menu, false)?;
@@ -321,9 +495,9 @@ fn pointer_and_keyboard() -> Result<()> {
         click(&mut app, &mut g, subtitle, false)?;
         app.now += 90.;
         app.render(&mut g)?;
-        assert_eq!(app.panel.tab, 2);
+        assert_eq!(app.panel.panel, Panel::Tracks(Kind::Sub));
         click(&mut app, &mut g, audio, false)?;
-        assert_eq!(app.panel.tab, 1);
+        assert_eq!(app.panel.panel, Panel::Tracks(Kind::Audio));
         click(&mut app, &mut g, audio, false)?;
         assert!(app.panel.closing);
         app.now += 36.;
@@ -429,7 +603,7 @@ fn benchmark() -> Result<()> {
     let prefs = render_batch(&mut app, &mut g, false)?;
     app.hide(true);
     app.render(&mut g)?;
-    app.show(Panel::Tracks, 2, Rect::default());
+    app.show(Panel::Tracks(Kind::Sub), 0, Rect::default());
     let glass = render_batch(&mut app, &mut g, true)?;
     app.hide(true);
     large_queue(&mut app);
@@ -526,10 +700,13 @@ fn walkthrough() -> Result<()> {
                     A::None
                 }
                 222 => A::Accept,
-                282 | 462 => A::Show(Panel::Tracks, 2),
-                372 => A::Tab(1),
-                421 => A::Tab(2),
+                282 | 462 => A::Show(Panel::Tracks(Kind::Sub), 0),
+                341 => A::Show(Panel::Tracks(Kind::Audio), 0),
+                384 => A::Show(Panel::Tracks(Kind::Video), 0),
+                427 => A::Show(Panel::Tracks(Kind::Sub), 0),
                 489 | 574 => A::Show(Panel::Queue, 0),
+                521 => A::Tab(1),
+                547 => A::Tab(2),
                 546 if app.playing() => A::Play,
                 604 => {
                     app.key(&g, VK_P, ctrl, false, 0);
