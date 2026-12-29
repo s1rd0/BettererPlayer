@@ -7,6 +7,7 @@ pub(super) fn options(p: P) -> &'static [&'static str] {
         P::Motion => &["No animation", "Fade", "ShockGlass"],
         P::Language => &["Follow Windows", "English", "Polski"],
         P::Theme => &["Dark", "Light", "System"],
+        P::TextIcon => &["Full icon", "Text only"],
         P::Profile => &["Movies", "TV shows", "Music", "Work"],
         P::Fit => &[
             "Original aspect ratio",
@@ -44,6 +45,7 @@ enum Row {
     Heading,
     Note,
     Theme,
+    IconPicker,
     Colors,
     Switch(P),
     Choice(P),
@@ -67,6 +69,7 @@ impl Row {
             }
             Self::Slider(..) if small => 70.,
             Self::Preview => 163.,
+            Self::IconPicker => 56.,
             Self::Choice(_) if small => 52.,
             Self::Action(_) => 48.,
             _ => 46.,
@@ -79,6 +82,7 @@ fn page(p: Page) -> &'static [(&'static str, Row)] {
         Page::General => &[
             ("Appearance", Heading),
             ("Theme", Theme),
+            ("App icon", IconPicker),
             ("Accent color", Colors),
             ("Interface language", Choice(P::Language)),
             ("Playback profile", Choice(P::Profile)),
@@ -288,7 +292,8 @@ fn page(p: Page) -> &'static [(&'static str, Row)] {
 impl App {
     pub(super) fn colors(&mut self, g: &G, b: Rect, round: bool) {
         let w = b.w / ACCENTS.len() as f32;
-        for (i, c) in ACCENTS.into_iter().enumerate() {
+        for i in 0..ACCENTS.len() {
+            let c = settings::accent_color(i, g.light);
             let r = rect(b.x + i as f32 * w, b.y, w, b.h);
             let key = A::Value(P::Accent, i as i32);
             self.hit(key, r, "");
@@ -311,9 +316,9 @@ impl App {
                 g.raw(
                     r.center(w - 5., 30.),
                     if on {
-                        blend(0x151515, c, 0.24)
+                        blend(g.theme(0x151515), c, 0.24)
                     } else {
-                        0x090909
+                        g.theme(0x090909)
                     },
                     4.,
                     1.,
@@ -327,6 +332,39 @@ impl App {
             )
         }
     }
+    fn icon_picker(&mut self, g: &G, b: Rect) {
+        let w = (b.w - 8.) * 0.5;
+        let small = w < 112.;
+        for (i, label) in options(P::TextIcon).iter().enumerate() {
+            let item = rect(b.x + i as f32 * (w + 8.), b.y, w, b.h);
+            let name = tr(label);
+            let on = self.prefs[P::TextIcon] == i as i32;
+            let k = self.react(A::Value(P::TextIcon, i as i32), item, label);
+            g.fill(item, 0x191919, 7., 1.);
+            if on || k > 0. {
+                g.fill(item, g.accent, 7., if on { 0.13 } else { k * 0.08 });
+            }
+            g.stroke(
+                item,
+                if on { g.accent } else { 0x353535 },
+                7.,
+                if on { 0.95 } else { 0.72 },
+            );
+            let font = if small { 11. } else { 13. };
+            let side = if small { 20. } else { 24. };
+            let gap = if small { 5. } else { 9. };
+            let text_w = g.measure(name, font).min(w - side - gap - 6.);
+            let x = item.cx() - (side + gap + text_w) * 0.5;
+            g.brand_variant(rect(x, item.y, side, item.h), side, i == 1);
+            g.text(
+                name,
+                rect(x + side + gap - 1., item.y, text_w + 3., item.h),
+                font,
+                if on { g.accent } else { 0xd5d5d5 },
+                Left,
+            );
+        }
+    }
     pub(super) fn segmented(&mut self, g: &G, b: Rect, p: P) {
         let values = options(p);
         let w = b.w / values.len().max(1) as f32;
@@ -338,7 +376,7 @@ impl App {
             g.fill(
                 cell,
                 if on {
-                    blend(0x0d0d0d, g.accent, 0.24)
+                    blend(g.theme(0x0d0d0d), g.accent, 0.15)
                 } else {
                     blend(0x1b1b1b, 0x292929, k)
                 },
@@ -367,7 +405,7 @@ impl App {
         g.fill(slot, 0x050505, 5., 1.);
         g.fill(
             slot.pad(2.),
-            blend(0x151515, blend(0x101010, g.accent, 0.28), t),
+            blend(g.theme(0x151515), g.accent, 0.15 * t),
             4.,
             1.,
         );
@@ -380,7 +418,7 @@ impl App {
             if on { g.accent } else { 0xababab },
             Center,
         );
-        g.fill(knob, blend(0x404040, g.accent, t), 3., 1.);
+        g.fill(knob, blend(g.theme(0x404040), g.accent, t), 3., 1.);
         if self.prefs.on(P::Sheen) {
             g.gradient(knob, 0xffffff, 0xffffff, 3., 0.07 + 0.15 * k, 0.);
         }
@@ -573,6 +611,10 @@ impl App {
                 Row::Choice(p) => {
                     g.text(&label, left, 14., 0xbcbcbc, Left);
                     self.drop_down(g, A::Choose(p), ctl, option(p, self.prefs[p]))
+                }
+                Row::IconPicker => {
+                    g.text(&label, left, 14., 0xbcbcbc, Left);
+                    self.icon_picker(g, ctl.center(ctl.w, 44.))
                 }
                 Row::Colors => {
                     g.text(&label, left, 14., 0xbcbcbc, Left);

@@ -363,8 +363,75 @@ fn system_preferences(app: &mut App) {
     }
 }
 
+// The executable has two resource groups. Load per-window copies at the
+// current DPI. WM_SETICON does not take ownership of these handles.
+struct OwnedIcon(HICON);
+
+impl OwnedIcon {
+    fn load(text_only: bool, dpi: u32, metric: SYSTEM_METRICS_INDEX) -> Result<Self> {
+        unsafe {
+            let size = GetSystemMetricsForDpi(metric, dpi);
+            let image = LoadImageW(
+                GetModuleHandleW(null()),
+                icon_resource(text_only),
+                IMAGE_ICON,
+                size,
+                size,
+                0,
+            );
+            ensure!(
+                !image.is_null(),
+                "LoadImageW: {}",
+                std::io::Error::last_os_error()
+            );
+            Ok(Self(image))
+        }
+    }
+}
+
+impl Drop for OwnedIcon {
+    fn drop(&mut self) {
+        unsafe {
+            DestroyIcon(self.0);
+        }
+    }
+}
+
+fn icon_resource(text_only: bool) -> *const u16 {
+    (1 + usize::from(text_only)) as *const u16
+}
+
+struct WindowIcons {
+    text_only: bool,
+    dpi: u32,
+    small: OwnedIcon,
+    large: OwnedIcon,
+}
+
+impl WindowIcons {
+    fn apply(hwnd: HWND, text_only: bool, dpi: u32) -> Result<Self> {
+        let icons = Self {
+            text_only,
+            dpi,
+            small: OwnedIcon::load(text_only, dpi, SM_CXSMICON)?,
+            large: OwnedIcon::load(text_only, dpi, SM_CXICON)?,
+        };
+        unsafe {
+            SendMessageW(
+                hwnd,
+                WM_SETICON,
+                ICON_SMALL as usize,
+                icons.small.0 as isize,
+            );
+            SendMessageW(hwnd, WM_SETICON, ICON_BIG as usize, icons.large.0 as isize);
+        }
+        Ok(icons)
+    }
+}
+
 struct Host {
     hwnd: HWND,
+    icons: Option<WindowIcons>,
     placement: WINDOWPLACEMENT,
     style: isize,
     inside: bool,
@@ -392,9 +459,7 @@ impl Host {
         });
         unsafe {
             let instance = GetModuleHandleW(null());
-            let icon = LoadIconW(instance, 1usize as _);
-            // Leave hIconSm unset so Windows picks the small variant from
-            // the multi-resolution group rather than shrinking the big one.
+            let icon = LoadIconW(instance, icon_resource(prefs.on(P::TextIcon)));
             ensure!(!icon.is_null(), "Cannot load the Betterer Player icon");
             let cls = WNDCLASSEXW {
                 cbSize: size_of::<WNDCLASSEXW>() as u32,
@@ -438,6 +503,7 @@ impl Host {
             );
             let host = Self {
                 hwnd,
+                icons: None,
                 placement: WINDOWPLACEMENT {
                     length: size_of::<WINDOWPLACEMENT>() as u32,
                     ..Default::default()
@@ -491,7 +557,21 @@ impl Host {
             );
         }
     }
-    fn resize(&self, app: &mut App, g: &mut Renderer) -> Result<()> {
+    fn sync_icons(&mut self, prefs: &Settings) -> Result<()> {
+        let text_only = prefs.on(P::TextIcon);
+        let dpi = unsafe { GetDpiForWindow(self.hwnd) };
+        if self
+            .icons
+            .as_ref()
+            .is_none_or(|i| i.dpi != dpi || i.text_only != text_only)
+        {
+            // Install both new handles before releasing the previous pair.
+            self.icons = Some(WindowIcons::apply(self.hwnd, text_only, dpi)?);
+        }
+        Ok(())
+    }
+    fn resize(&mut self, app: &mut App, g: &mut Renderer) -> Result<()> {
+        self.sync_icons(&app.prefs)?;
         let mut r = RECT::default();
         unsafe {
             GetClientRect(self.hwnd, &mut r);
@@ -784,6 +864,13 @@ impl Host {
         }
         app.update(g)?;
         self.operations(app, g)?;
+        if self
+            .icons
+            .as_ref()
+            .is_none_or(|i| i.text_only != app.prefs.on(P::TextIcon))
+        {
+            self.sync_icons(&app.prefs)?;
+        }
         if app.dirty && !self.minimized {
             app.render(g)?
         }
@@ -791,6 +878,26 @@ impl Host {
     }
     fn verify(&mut self, app: &mut App, g: &mut Renderer) -> Result<()> {
         app.system_motion = false;
+        // Exercise both icon resources while this window stays hidden.
+        let current = |hwnd| unsafe {
+            [ICON_SMALL, ICON_BIG].map(|kind| SendMessageW(hwnd, WM_GETICON, kind as usize, 0))
+        };
+        for text_only in [true, false] {
+            let previous = current(self.hwnd);
+            app.prefs.set(P::TextIcon, i32::from(text_only));
+            app.dirty = true;
+            self.pump(app, g)?;
+            let icons = self.icons.as_ref().context("Missing window icons")?;
+            let shown = current(self.hwnd);
+            ensure!(
+                g.text_icon == text_only
+                    && icons.text_only == text_only
+                    && shown == [icons.small.0 as isize, icons.large.0 as isize]
+                    && shown[0] != previous[0]
+                    && shown[1] != previous[1],
+                "Window icon switch failed"
+            );
+        }
         let deadline = Instant::now() + Duration::from_secs(12);
         let mut stage = 0;
         while stage < 7 {

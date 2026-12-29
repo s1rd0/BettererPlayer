@@ -29,10 +29,19 @@ pub fn tr(text: &str) -> &str {
     }
 }
 
-pub const ACCENTS: [u32; 10] = [
-    0x49dac6, 0xeb513a, 0xe7b327, 0x2cab54, 0x1ba6bf, 0x4284f4, 0x9751e9, 0xec5099, 0xc0c0c0,
-    0xd37918,
+pub const ACCENTS: [u32; 11] = [
+    0x53b9ff, 0xeb513a, 0xe7b327, 0x2cab54, 0x1ba6bf, 0x4284f4, 0x9751e9, 0xec5099, 0xc0c0c0,
+    0xd37918, 0x49dac6,
 ];
+
+pub fn accent_color(index: usize, light: bool) -> u32 {
+    if light && index == 0 {
+        0x005cb5
+    } else {
+        ACCENTS[index]
+    }
+}
+
 pub const COLORS: [i32; 5] = [0xffffff, 0xffff80, 0x80eaff, 0xb4ffb4, 0xffccb0];
 pub const LANGUAGES: [&str; 5] = [
     "",
@@ -72,7 +81,8 @@ preferences! {
     GlassPower => ("glassPower", 100, 10, 160),
     MotionTime => ("motionTime", 100, 40, 200),
     Sheen => ("sheen", 1, 0, 1),
-    Accent => ("accent", 0, 0, 9),
+    Accent => ("accent", 0, 0, 10),
+    TextIcon => ("textIcon", 0, 0, 1),
     Theme => ("theme", 0, 0, 2),
     Profile => ("profile", 0, 0, 3),
     Rotate => ("rotate", 0, 0, 3),
@@ -184,9 +194,6 @@ impl Settings {
     #[cfg(test)]
     pub fn toggle(&mut self, p: P) {
         self.set(p, i32::from(!self.on(p)))
-    }
-    pub fn accent(&self) -> u32 {
-        ACCENTS[self[P::Accent] as usize]
     }
     pub fn reset(&mut self) {
         self.values = Self::default().values;
@@ -356,6 +363,7 @@ mod tests {
         let mut p = Settings::load(dir.clone());
         p.set(P::Speed, 999);
         p.set(P::Language, 2);
+        p.set(P::TextIcon, 1);
         p.set(P::Recent, 1);
         p.set(P::Resume, 1);
         p.set(P::RestoreQueue, 1);
@@ -369,11 +377,13 @@ mod tests {
         let mut restored = Settings::load(dir.clone());
         assert_eq!(restored[P::Speed], 400);
         assert_eq!(restored[P::Language], 2);
+        assert!(restored.on(P::TextIcon));
         assert_eq!(restored.eq[8], -42);
         assert_eq!(restored.recent, vec![file.clone()]);
         assert_eq!(restored.session, vec![file.clone()]);
         assert_eq!(restored.resume[&file], 1250);
         restored.reset();
+        assert!(!restored.on(P::TextIcon));
         restored.save().unwrap();
         assert!(
             !fs::read_to_string(dir.join("settings.txt"))

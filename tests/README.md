@@ -13,6 +13,7 @@ The suite generates silent videos, English and Polish SRT files, a chaptered MKV
 
 - `-Stress` adds 1080p60 and 4K H.264 playback.
 - `-Warp` repeats the native window and screenshot tests with Direct3D software rendering. Both rendering paths test English and Polish.
+- The appearance tests switch between both icons in light and dark themes, check the saved preference and query the small and large Win32 window icons after each change.
 - `-Preview` creates a 16-second walkthrough at `build/rust-tests/BettererPlayer.mp4` from the native renderer.
 - `-Benchmark` runs one warm-up and seven measured processes. It prints median times in milliseconds and saves all runs to `build/rust-tests/benchmark-ms.csv`.
 

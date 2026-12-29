@@ -1,17 +1,18 @@
 use super::*;
 
 fn idle(g: &G, b: Rect) {
-    let base = b.y + b.h * 0.755;
-    g.raw(b, 0x2b2a28, 9., 1.);
-    g.gradient(
-        rect(b.x, base, b.w, b.bottom() - base),
-        0x252422,
-        0x2b2a28,
-        0.,
-        1.,
-        1.,
-    );
-    g.mascot(b.cx(), base, (b.w * 0.46).min(b.h * 0.45));
+    let (top, bottom) = if g.light {
+        (0xd4e8ff, 0xf3f9ff)
+    } else {
+        (0x102945, 0x071325)
+    };
+    g.gradient(b, top, bottom, 9., 1., 1.);
+    let side = (b.w * 0.38).min(b.h * 0.335).min(256.);
+    let center = b.offset(0., -b.h * 0.02);
+    if !g.text_icon {
+        g.shadow(center.center(side, side), side * 0.055, 0.8);
+    }
+    g.brand(center, side);
 }
 
 impl App {
@@ -22,8 +23,8 @@ impl App {
         g.shadow(disc, 12., 1.);
         g.gradient(
             disc,
-            blend(0x171717, g.accent, 0.37),
-            blend(0x070707, g.accent, 0.12),
+            blend(g.theme(0x171717), g.accent, 0.37),
+            blend(g.theme(0x070707), g.accent, 0.12),
             12.,
             1.,
             1.,
@@ -293,7 +294,7 @@ impl App {
         let size = b.h * 0.235;
         let (x, y) = (b.cx(), b.cy());
         g.fill(b, blend(g.accent, 0xffffff, hover * 0.18), radius, 1.);
-        let ink = 0x111931;
+        let ink = g.on_accent();
         if playing {
             for dx in [-0.82, 0.31] {
                 g.fill(
@@ -327,7 +328,7 @@ impl App {
         let cursor = x(self.display_time);
         g.fill(
             rect(rail.x + 2., rail.y + 2., cursor - rail.x + 2., 24.),
-            blend(0x0b0b0b, g.accent, 0.24),
+            blend(g.theme(0x0b0b0b), g.accent, 0.29),
             4.,
             1.,
         );
@@ -358,7 +359,7 @@ impl App {
         let knob = rect(cursor - 4., rail.y + 2., 8., 24.);
         g.fill(knob, g.accent, 4., if length > 0 { 1. } else { 0.6 });
         if self.prefs.on(P::Sheen) && self.glass() && self.hot == A::Seek {
-            g.gradient(knob, 0xfff9ea, 0xfff9ea, 4., 0.34, 0.)
+            g.gradient(knob, 0xe5f6ff, 0xe5f6ff, 4., 0.34, 0.)
         }
     }
     fn volume_bar(&mut self, g: &G, b: Rect) {
@@ -371,7 +372,7 @@ impl App {
         let max = if self.prefs.on(P::Boost) { 200. } else { 100. };
         let fraction = (v as f32 / max).clamp(0., 1.);
         let rail = b.center(b.w - 4., 4.);
-        g.fill(rail, 0x41444a, 2., 1.);
+        g.fill(rail, 0x414141, 2., 1.);
         let x = rail.x + fraction * rail.w;
         let active = if v > 100 { 0xf39ca6 } else { g.accent };
         if v > 0 {
@@ -698,6 +699,7 @@ impl App {
         self.dirty = false;
         self.screen = g.area();
         g.accent = self.accent();
+        g.text_icon = self.prefs.on(P::TextIcon);
         g.light = self.light();
         g.contrast = self.prefs.on(P::Contrast);
         self.hits.clear();

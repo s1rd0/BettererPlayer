@@ -629,7 +629,7 @@ impl App {
                 self.hit(A::Value(P::Theme, index), swatch.pad(-7.), "");
                 g.raw(
                     swatch,
-                    if index == 0 { 0x242424 } else { 0xdadada },
+                    if index == 0 { 0x142c4b } else { 0xdceafb },
                     10.,
                     1.,
                 );
@@ -640,7 +640,7 @@ impl App {
                             (swatch.right() - 12., swatch.bottom()),
                             (swatch.x, swatch.bottom()),
                         ],
-                        0x242424,
+                        0x142c4b,
                     )
                 }
                 if self.prefs[P::Theme] == index {
@@ -697,7 +697,7 @@ impl App {
             tr(if first { "Next" } else { "Done" }),
             next,
             14.,
-            0x101010,
+            g.on_accent(),
             Center,
             700,
             1.,

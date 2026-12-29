@@ -115,6 +115,8 @@ try {
         (Get-ChildItem -LiteralPath $destination -Filter '*.dll' -File -Recurse) -or
         (Test-Path -LiteralPath "$destination/BettererPlayer/runtime") -or
         !(Test-Path -LiteralPath "$destination/BettererPlayer/licenses/videolan/COPYING.txt") -or
+        !(Test-Path -LiteralPath "$destination/BettererPlayer/assets/brand/betterer.svg") -or
+        !(Test-Path -LiteralPath "$destination/BettererPlayer/assets/brand/wordmark.svg") -or
         !(Test-Path -LiteralPath "$destination/BettererPlayer/README.txt")) {
         throw 'Unexpected release contents or mismatched binaries'
     }

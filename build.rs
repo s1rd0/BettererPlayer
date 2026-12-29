@@ -66,23 +66,25 @@ fn main() {
     // Each directory entry points to its own PNG. A zero width denotes 256px
     // in the Windows icon format. The same artwork is used inside the player.
     let sizes = [16u32, 20, 24, 32, 40, 48, 64, 96, 128, 256];
-    let mut ico = vec![0, 0, 1, 0, sizes.len() as u8, 0];
-    let mut pictures = Vec::new();
-    for size in sizes {
-        let path = format!("/assets/brand/{size}.png");
-        let bytes = fs::read(&path[1..]).unwrap();
-        assert_eq!(&bytes[16..20], &size.to_be_bytes());
-        assert_eq!(&bytes[20..24], &size.to_be_bytes());
-        let offset = 6 + sizes.len() * 16 + pictures.len();
-        ico.extend_from_slice(&[size as u8, size as u8, 0, 0, 1, 0, 32, 0]);
-        ico.extend((bytes.len() as u32).to_le_bytes());
-        ico.extend((offset as u32).to_le_bytes());
-        pictures.extend_from_slice(&bytes);
-        index.push_str(&format!("(\"brand-{size}\",include_bytes!(concat!(env!(\"CARGO_MANIFEST_DIR\"), {path:?})) as &[u8]),\n"));
+    for (name, prefix) in [("player", ""), ("wordmark", "wordmark-")] {
+        let mut ico = vec![0, 0, 1, 0, sizes.len() as u8, 0];
+        let mut pictures = Vec::new();
+        for size in sizes {
+            let path = format!("/assets/brand/{prefix}{size}.png");
+            let bytes = fs::read(&path[1..]).unwrap();
+            assert_eq!(&bytes[16..20], &size.to_be_bytes());
+            assert_eq!(&bytes[20..24], &size.to_be_bytes());
+            let offset = 6 + sizes.len() * 16 + pictures.len();
+            ico.extend_from_slice(&[size as u8, size as u8, 0, 0, 1, 0, 32, 0]);
+            ico.extend((bytes.len() as u32).to_le_bytes());
+            ico.extend((offset as u32).to_le_bytes());
+            pictures.extend_from_slice(&bytes);
+            index.push_str(&format!("(\"{name}-{size}\",include_bytes!(concat!(env!(\"CARGO_MANIFEST_DIR\"), {path:?})) as &[u8]),\n"));
+        }
+        ico.extend(pictures);
+        fs::write(out.join(format!("{name}.ico")), ico).unwrap();
     }
     fs::write(out.join("icons.rs"), index + "]").unwrap();
-    ico.extend(pictures);
-    fs::write(out.join("player.ico"), ico).unwrap();
 
     // Keep resource paths relative so rc.exe also works in a Unicode checkout.
     for file in ["version.rc", "player.manifest"] {
@@ -90,7 +92,7 @@ fn main() {
     }
     fs::write(
         out.join("player.rc"),
-        "1 ICON \"player.ico\"\n1 24 \"player.manifest\"\n#include \"version.rc\"\n",
+        "1 ICON \"player.ico\"\n2 ICON \"wordmark.ico\"\n1 24 \"player.manifest\"\n#include \"version.rc\"\n",
     )
     .unwrap();
     tool(

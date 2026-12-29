@@ -49,6 +49,10 @@ Ctrl+P for Preferences, Ctrl+G for ShockGlass or F1 for all shortcuts.
 To change between English and Polish, open Preferences > General >
 Interface language. Settings are saved in %LOCALAPPDATA%\BettererPlayer.
 
+Choose the full logo or blue lettering under Preferences > General >
+Appearance > App icon. To use the lettering on a Windows shortcut,
+open Properties > Change Icon and choose the second icon in the EXE.
+
 Project and Rust source
 https://github.com/s1rd0/BettererPlayer/tree/rust
 
@@ -66,7 +70,7 @@ license texts. This independent project is unaffiliated with VideoLAN.
     try {
         $zip=[IO.Compression.ZipFile]::Open($tempZip,[IO.Compression.ZipArchiveMode]::Create)
         try {
-            $inputFiles=@($exe) + @(Get-Item -LiteralPath 'LICENSE','ATTRIBUTION.md') +
+            $inputFiles=@($exe) + @(Get-Item -LiteralPath 'LICENSE','ATTRIBUTION.md','assets/brand/betterer.svg','assets/brand/wordmark.svg') +
                 @(Get-Item -LiteralPath 'licenses/gpui-APACHE.txt','licenses/libvlc-LGPL.txt','licenses/OFL-Inter.txt','licenses/tweak-ui-MIT.txt','licenses/rust-dependencies.txt') +
                 @(Get-Item -LiteralPath 'dist/runtime/COPYING.txt','dist/runtime/AUTHORS.txt','dist/runtime/README.txt','dist/runtime/THANKS.txt')
             foreach ($item in $inputFiles) {

@@ -1,6 +1,7 @@
 //! Native Direct2D UI over a D3D11 surface.
 mod gpu;
 mod lens;
+mod palette;
 mod text;
 use crate::{engine::Frame, settings::write_atomic};
 use anyhow::{Context, Result, ensure};
@@ -117,12 +118,15 @@ fn point(x: f32, y: f32) -> Vector2 {
     Vector2 { X: x, Y: y }
 }
 
+type VectorArt = OnceCell<Option<(ID2D1DeviceContext5, ID2D1SvgDocument)>>;
+
 pub struct Renderer {
     gpu: Gpu,
     brush: ID2D1SolidColorBrush,
     fonts: Fonts,
     icons: HashMap<&'static str, Bitmap>,
-    mascot: OnceCell<Option<(ID2D1DeviceContext5, ID2D1SvgDocument)>>,
+    artwork: [VectorArt; 2],
+    pub text_icon: bool,
     pub dpi: f32,
     pub light: bool,
     pub contrast: bool,
@@ -140,7 +144,8 @@ impl Renderer {
             brush,
             fonts,
             icons: HashMap::new(),
-            mascot: OnceCell::new(),
+            artwork: std::array::from_fn(|_| OnceCell::new()),
+            text_icon: false,
             dpi: 1.,
             accent: crate::settings::ACCENTS[0],
             light: false,
@@ -284,32 +289,21 @@ impl Renderer {
         self.video = None;
         self.frame = None
     }
-    fn theme(&self, rgb: u32) -> u32 {
-        let (r, g, b) = ((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255);
-        if r.max(g).max(b) - r.min(g).min(b) > 8 || rgb == self.accent {
-            return rgb;
-        }
-        if self.contrast && !self.light {
-            if r < 35 {
-                return 0x030303;
-            }
-            if r > 110 {
-                return 0xf3f3f3;
-            }
-        }
-        if !self.light {
-            return rgb;
-        }
-        let v = if self.contrast && r > 110 {
-            15
-        } else if r < 62 {
-            255 - (r as f32 * 1.1) as u32
-        } else if r > 114 {
-            182u32.saturating_sub((0.72 * r as f32) as u32).max(25)
+    pub fn theme(&self, rgb: u32) -> u32 {
+        if rgb == self.accent {
+            rgb
         } else {
-            255 - r
-        };
-        v * 0x10101
+            palette::tone(rgb, self.light, self.contrast)
+        }
+    }
+    pub fn on_accent(&self) -> u32 {
+        let c = self.accent;
+        let lightness = ((c >> 16) & 255) * 299 + ((c >> 8) & 255) * 587 + (c & 255) * 114;
+        if lightness >= 134_000 {
+            0x05182f
+        } else {
+            0xeef8ff
+        }
     }
     fn ink(&self, c: u32, a: f32) -> &ID2D1SolidColorBrush {
         unsafe { self.brush.SetColor(&color(self.theme(c), a)) };
@@ -497,68 +491,74 @@ impl Renderer {
         }
         self.unclip();
     }
-    // Only the empty player needs this illustration. Retain the document
-    // on its original device and let Direct2D scale the curves at each DPI.
-    pub fn mascot(&self, center: f32, floor: f32, height: f32) {
-        const W: f32 = 352.;
-        const H: f32 = 376.;
-        let vector = self.mascot.get_or_init(|| unsafe {
+    pub fn brand(&self, b: Rect, side: f32) {
+        self.brand_variant(b, side, self.text_icon)
+    }
+
+    pub fn brand_variant(&self, b: Rect, side: f32, text_only: bool) {
+        let px = (side * self.dpi).round().max(1.) as u32;
+        let mut dest = b.center(px as f32 / self.dpi, px as f32 / self.dpi);
+        dest.x = (dest.x * self.dpi).round() / self.dpi;
+        dest.y = (dest.y * self.dpi).round() / self.dpi;
+        // Use the same grid-fitted PNGs as Windows at small sizes, then
+        // draw the vector paths directly when the graphic is enlarged.
+        if px > 64 && self.draw_svg(dest, text_only) {
+            return;
+        }
+        let pair = match px {
+            0..=16 => ["player-16", "wordmark-16"],
+            17..=20 => ["player-20", "wordmark-20"],
+            21..=24 => ["player-24", "wordmark-24"],
+            25..=32 => ["player-32", "wordmark-32"],
+            33..=40 => ["player-40", "wordmark-40"],
+            41..=48 => ["player-48", "wordmark-48"],
+            49..=64 => ["player-64", "wordmark-64"],
+            65..=96 => ["player-96", "wordmark-96"],
+            97..=128 => ["player-128", "wordmark-128"],
+            _ => ["player-256", "wordmark-256"],
+        };
+        self.image(&self.icons[pair[usize::from(text_only)]], dest, 1.);
+    }
+
+    fn draw_svg(&self, dest: Rect, text_only: bool) -> bool {
+        const SIDE: f32 = 400.;
+        let vector = self.artwork[usize::from(text_only)].get_or_init(|| unsafe {
             let context: ID2D1DeviceContext5 = self.dc().cast().ok()?;
-            let stream = SHCreateMemStream(Some(include_bytes!("../../assets/brand/mascot.svg")))?;
+            let source: &[u8] = if text_only {
+                include_bytes!("../../assets/brand/wordmark.svg")
+            } else {
+                include_bytes!("../../assets/brand/betterer.svg")
+            };
+            let stream = SHCreateMemStream(Some(source))?;
             let doc = context
                 .CreateSvgDocument(
                     &stream,
                     D2D_SIZE_F {
-                        width: W,
-                        height: H,
+                        width: SIDE,
+                        height: SIDE,
                     },
                 )
                 .ok()?;
             Some((context, doc))
         });
         let Some((context, doc)) = vector else {
-            // Older Direct2D devices can still show the Windows icon.
-            self.brand(
-                rect(center - height * 0.5, floor - height, height, height),
-                height,
-            );
-            return;
+            // Earlier Direct2D versions can still show the largest PNG.
+            return false;
         };
-        let scale = height / H;
         unsafe {
             let mut original = Matrix3x2::default();
             context.GetTransform(&mut original);
             context.SetTransform(&Matrix3x2 {
-                M11: scale * self.dpi,
-                M22: scale * self.dpi,
-                // Align the paws to the floor, with space to the right for the tail.
-                M31: (center - 162. * scale) * self.dpi,
-                M32: (floor - 366. * scale) * self.dpi,
+                M11: dest.w * self.dpi / SIDE,
+                M22: dest.h * self.dpi / SIDE,
+                M31: dest.x * self.dpi,
+                M32: dest.y * self.dpi,
                 ..Default::default()
             });
             context.DrawSvgDocument(doc);
             context.SetTransform(&original);
         }
-    }
-
-    pub fn brand(&self, b: Rect, side: f32) {
-        let px = (side * self.dpi).round() as u32;
-        let key = match px {
-            0..=16 => "brand-16",
-            17..=20 => "brand-20",
-            21..=24 => "brand-24",
-            25..=32 => "brand-32",
-            33..=40 => "brand-40",
-            41..=48 => "brand-48",
-            49..=64 => "brand-64",
-            65..=96 => "brand-96",
-            97..=128 => "brand-128",
-            _ => "brand-256",
-        };
-        let mut dest = b.center(px as f32 / self.dpi, px as f32 / self.dpi);
-        dest.x = (dest.x * self.dpi).round() / self.dpi;
-        dest.y = (dest.y * self.dpi).round() / self.dpi;
-        self.image(&self.icons[key], dest, 1.);
+        true
     }
 
     pub fn icon(&self, key: &str, b: Rect, alpha: f32, zoom: f32, tint: u32) {
@@ -570,19 +570,15 @@ impl Renderer {
             let mut dest = b.center(size.width as f32 * zoom, size.height as f32 * zoom);
             dest.x = (dest.x * self.dpi).round() / self.dpi;
             dest.y = (dest.y * self.dpi).round() / self.dpi;
-            if tint != 0 || self.light {
-                self.dc().SetAntialiasMode(D2D1_ANTIALIAS_MODE_ALIASED);
-                self.dc().FillOpacityMask(
-                    img,
-                    self.ink(if tint != 0 { tint } else { 0xd9d9d9 }, alpha),
-                    Some(&dest.native()),
-                    None,
-                );
-                self.dc()
-                    .SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
-            } else {
-                self.image(img, dest, alpha)
-            }
+            self.dc().SetAntialiasMode(D2D1_ANTIALIAS_MODE_ALIASED);
+            self.dc().FillOpacityMask(
+                img,
+                self.ink(if tint != 0 { tint } else { 0x999999 }, alpha),
+                Some(&dest.native()),
+                None,
+            );
+            self.dc()
+                .SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
         }
     }
     pub fn measure(&self, s: &str, size: f32) -> f32 {
@@ -655,6 +651,50 @@ fn encode(path: &Path, data: &[u8], w: u32, h: u32, pitch: u32, replace: bool) -
 mod tests {
     use super::*;
     #[test]
+    fn brand_geometry_and_transparency() -> Result<()> {
+        let _com = crate::engine::Apartment::new();
+        let mut g = Renderer::new(None, true)?;
+        // Compare small Windows artwork and the large Direct2D drawing.
+        for side in [64usize, 256] {
+            let w = side as f32;
+            g.resize(side as u32, side as u32, 1.)?;
+            for text_only in [false, true] {
+                g.begin(false)?;
+                g.clear(0x112233);
+                g.brand_variant(rect(0., 0., w, w), w, text_only);
+                g.end()?;
+                let data = g.read()?;
+                let pixels = data.as_chunks::<4>().0;
+                let top = &pixels[side / 10 * side..][..side];
+                if text_only {
+                    let unchanged = pixels
+                        .iter()
+                        .filter(|p| p[..3] == [0x33, 0x22, 0x11])
+                        .count();
+                    assert!(unchanged > pixels.len() / 2 && unchanged < pixels.len() * 9 / 10);
+                    assert!(pixels.iter().all(|p| p[0] > p[2]));
+                    continue;
+                }
+                // The sky darkens from left to right, even along a single row.
+                assert!(top[side / 8][1] > top[side / 2][1]);
+                let mut left = side;
+                let mut right = 0;
+                let mut above = side;
+                for (i, p) in pixels.iter().enumerate() {
+                    if p[..3].iter().all(|v| *v > 220) {
+                        left = left.min(i % side);
+                        right = right.max(i % side);
+                        above = above.min(i / side);
+                    }
+                }
+                // Small letters need more clearance than the wide B.
+                assert!(left > 0 && side - 1 - right > left && above > left);
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
     fn offscreen_shader_and_text() -> Result<()> {
         let _com = crate::engine::Apartment::new();
         let mut g = Renderer::new(None, true)?;
@@ -688,7 +728,7 @@ mod tests {
         }
         assert!(images.windows(2).all(|p| p[0] != p[1]));
         let i = (160 * 720 + 200) * 4;
-        assert_eq!(&images[0][i..i + 3], &[16, 16, 16]);
+        assert_eq!(&images[0][i..i + 3], &g.theme(0x101010).to_le_bytes()[..3]);
         assert_eq!(&images[3][i..i + 3], &g.accent.to_le_bytes()[..3]);
         Ok(())
     }

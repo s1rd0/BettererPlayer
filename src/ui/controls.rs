@@ -114,7 +114,7 @@ impl App {
     pub(super) fn button(&mut self, g: &G, key: A, b: Rect, text: &str, primary: bool) {
         let k = self.react(key, b, "");
         let bg = if primary {
-            blend(0x151515, self.accent(), 0.21 + k * 0.15)
+            blend(g.theme(0x151515), self.accent(), 0.16 + k * 0.09)
         } else {
             blend(0x1e1e1e, 0x373737, k)
         };
@@ -125,7 +125,7 @@ impl App {
             b.pad(3.),
             14.,
             if primary {
-                blend(self.accent(), 0xffffff, 0.2)
+                blend(self.accent(), g.theme(0xffffff), 0.24)
             } else {
                 0xe2e2e2
             },

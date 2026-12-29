@@ -42,6 +42,7 @@ pub fn lookup(text: &str) -> &str {
             "Animacje zostały wyłączone w ustawieniach systemu Windows."
         }
         "Animations are off." => "Animacje są wyłączone.",
+        "App icon" => "Ikona aplikacji",
         "Appearance" => "Wygląd",
         "Application" => "Aplikacja",
         "Apply" => "Zastosuj",
@@ -235,6 +236,7 @@ pub fn lookup(text: &str) -> &str {
         "French" => "Francuski",
         "Full screen" => "Pełny ekran",
         "Full screen   ·   F" => "Pełny ekran   ·   F",
+        "Full icon" => "Pełna",
         "General" => "Ogólne",
         "German" => "Niemiecki",
         "Graphic equalizer" => "Korektor graficzny",
@@ -562,6 +564,7 @@ pub fn lookup(text: &str) -> &str {
         "The unfinished temporary file will be deleted." => {
             "Niedokończony plik tymczasowy zostanie usunięty."
         }
+        "Text only" => "Sam napis",
         "Theme" => "Motyw",
         "Thick" => "Gruby",
         "Thin" => "Cienki",

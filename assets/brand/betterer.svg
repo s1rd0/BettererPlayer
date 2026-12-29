@@ -1,48 +1,25 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 256 256" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">
   <title>Betterer Player</title>
-  <desc>A cream tabby wearing mint headphones and a gold play button on its collar.</desc>
-  <g id="headband">
-    <path d="M17 136V114C17 49 67 8 128 8C189 8 239 49 239 114V136H218V114C218 63 178 31 128 31C78 31 38 63 38 114V136Z" fill="#31cebb"/>
-    <path d="M44 47C66 22 96 11 128 11S190 22 212 47" stroke="#82f5d6" stroke-width="9"/>
-    <path d="M17 136V114C17 49 67 8 128 8C189 8 239 49 239 114V136H218V114C218 63 178 31 128 31C78 31 38 63 38 114V136Z" stroke="#1b1b2e" stroke-width="8"/>
-    <path d="M66 42C100 18 156 18 190 42L180 56C148 38 108 38 76 56Z" fill="#3c3b57" stroke="#1b1b2e" stroke-width="7"/>
+  <desc>BPLYR in white, receding towards the upper right above a deep blue wave.</desc>
+  <defs>
+    <linearGradient id="lagoon" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="400" y2="400">
+      <stop stop-color="#02f4c5"/>
+      <stop offset=".29" stop-color="#00d4c6"/>
+      <stop offset=".67" stop-color="#039bcc"/>
+      <stop offset="1" stop-color="#0650cb"/>
+    </linearGradient>
+  </defs>
+  <rect id="sky" width="400" height="400" rx="22" fill="url(#lagoon)"/>
+  <g id="BPLYR" transform="translate(7 42.6) scale(.897 .85) rotate(-45)" fill="#fff" fill-rule="evenodd">
+    <path id="B" d="M-104 126L-62 132C-18 138 -2 163 -2 200C-2 225 -13 242 -33 251C-5 256 12 282 12 327C12 384 -14 416 -60 407L-104 398Z
+      M-65 173V231C-44 232 -39 222 -39 200C-39 184 -45 176 -65 173Z
+      M-65 272V364C-40 370 -30 358 -30 324C-30 289 -38 275 -65 272Z"/>
+    <path id="P" d="M16 150L51 160Q95 171 105 221C115 278 89 302 64 299L80 424L41 437Z
+      M54 195L61 259C76 260 82 250 77 226Q72 201 54 195Z"/>
+    <path id="L" d="M105 179L131 188L161 334L197 319L203 352L140 383Z"/>
+    <path id="Y" d="M143 193L164 201L181 243L179 207L196 214L194 266L203 302L180 311L173 269Z"/>
+    <path id="R" d="M208 219L229 227C256 239 266 259 250 270L268 290L251 298L232 274L238 303L219 310Z
+      M228 242L231 260C243 258 242 248 228 242Z"/>
   </g>
-  <g id="collar">
-    <path d="M78 171H178V201C178 221 78 221 78 201Z" fill="#22b8ab" stroke="#1b1b2e" stroke-width="8"/>
-  </g>
-  <g id="cat">
-    <path d="M40 104C35 89 35 63 39 48Q41 38 51 41C66 45 83 56 94 67Q128 59 162 67C173 56 190 45 205 41Q215 38 217 48C221 63 221 89 216 104C222 114 225 127 225 141C225 181 188 202 128 202C68 202 31 181 31 141C31 127 34 114 40 104Z" fill="#fff9e9"/>
-    <path d="M33 140C41 174 77 187 128 187C179 187 215 174 223 140C225 182 187 202 128 202S31 182 33 140Z" fill="#c6c6d9"/>
-    <path d="M55 92Q51 76 54 61Q65 64 79 78C69 81 62 86 55 92ZM201 92Q205 76 202 61Q191 64 177 78C187 81 194 86 201 92Z" fill="#ff9495"/>
-    <path d="M104 66L108 92C109 100 118 100 119 92L122 64ZM152 66L148 92C147 100 138 100 137 92L134 64Z" fill="#c3c4d6"/>
-    <path d="M40 104C35 89 35 63 39 48Q41 38 51 41C66 45 83 56 94 67Q128 59 162 67C173 56 190 45 205 41Q215 38 217 48C221 63 221 89 216 104C222 114 225 127 225 141C225 181 188 202 128 202C68 202 31 181 31 141C31 127 34 114 40 104Z" stroke="#1b1b2e" stroke-width="8"/>
-  </g>
-  <g id="face">
-    <ellipse cx="76" cy="146" rx="14" ry="8" fill="#ffaaa5"/>
-    <ellipse cx="180" cy="146" rx="14" ry="8" fill="#ffaaa5"/>
-    <path d="M91 117V130M165 117V130" stroke="#1b1b2e" stroke-width="14"/>
-    <path d="M119 136C119 131 137 131 137 136C137 139 131 145 128 145S119 139 119 136Z" fill="#1b1b2e"/>
-    <path d="M128 141V146M106 149C111 159 123 158 128 146C133 158 145 159 150 149" stroke="#1b1b2e" stroke-width="7"/>
-  </g>
-  <g id="headphones">
-    <g id="left-earcup">
-      <path d="M34 99C17 99 6 112 6 133V144C6 166 17 178 35 178H41V99Z" fill="#32cfbb"/>
-      <path d="M7 138C7 158 18 165 38 164V178C16 178 7 162 7 138Z" fill="#1b9399"/>
-      <path d="M14 125Q16 108 30 108" stroke="#87f4d4" stroke-width="7"/>
-      <path d="M34 99C17 99 6 112 6 133V144C6 166 17 178 35 178H41V99Z" stroke="#1b1b2e" stroke-width="8"/>
-      <rect x="31" y="95" width="21" height="87" rx="10.5" fill="#3c3b57" stroke="#1b1b2e" stroke-width="8"/>
-    </g>
-    <g id="right-earcup" transform="translate(256 0) scale(-1 1)">
-      <path d="M34 99C17 99 6 112 6 133V144C6 166 17 178 35 178H41V99Z" fill="#32cfbb"/>
-      <path d="M7 138C7 158 18 165 38 164V178C16 178 7 162 7 138Z" fill="#1b9399"/>
-      <path d="M14 125Q16 108 30 108" stroke="#87f4d4" stroke-width="7"/>
-      <path d="M34 99C17 99 6 112 6 133V144C6 166 17 178 35 178H41V99Z" stroke="#1b1b2e" stroke-width="8"/>
-      <rect x="31" y="95" width="21" height="87" rx="10.5" fill="#3c3b57" stroke="#1b1b2e" stroke-width="8"/>
-    </g>
-  </g>
-  <g id="play-tag">
-    <path d="M105 197C105 190 111 187 117 190L158 212C165 215.5 165 222 158 225L117 247C111 250 105 247 105 240Z" fill="#ffce67"/>
-    <path d="M105 236L154 210L162 218L158 225L117 247C111 250 105 247 105 240Z" fill="#ee9957"/>
-    <path d="M105 197C105 190 111 187 117 190L158 212C165 215.5 165 222 158 225L117 247C111 250 105 247 105 240Z" stroke="#1b1b2e" stroke-width="8"/>
-  </g>
+  <path id="wave" fill="#1419bd" d="M0 353C96 321 170 388 255 360C313 341 354 294 400 251V378A22 22 0 0 1 378 400H22A22 22 0 0 1 0 378Z"/>
 </svg>

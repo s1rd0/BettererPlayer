@@ -330,7 +330,7 @@ impl App {
         }
     }
     fn accent(&self) -> u32 {
-        self.prefs.accent()
+        settings::accent_color(self.prefs[P::Accent] as usize, self.light())
     }
     pub fn scale(&self, w: u32, h: u32, system: f32) -> f32 {
         let desired = system * (self.prefs[P::UiScale] as f32 / 100.);

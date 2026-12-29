@@ -1,10 +1,10 @@
-<a href="assets/brand/betterer.svg"><img src="assets/brand/betterer.svg" alt="Betterer Player cat wearing headphones" align="left" width="64" height="64"></a>
+<a href="assets/brand/betterer.svg"><img src="assets/brand/betterer.svg" alt="Betterer Player BPLYR logo" align="left" width="64" height="64"></a>
 
 # Betterer Player
 
 A native Windows x64 media player written in Rust. Browse video thumbnails, reorder the queue and switch subtitles without leaving the player. The standalone EXE includes libVLC and works offline.
 
-**[Download BettererPlayer-Rust.exe for Windows x64](https://github.com/s1rd0/BettererPlayer/releases/download/v1.2.0-dev.2/BettererPlayer-Rust.exe)** · [Optional ZIP with licenses](https://github.com/s1rd0/BettererPlayer/releases/download/v1.2.0-dev.2/BettererPlayer-Rust-Windows-x64.zip) · [Release notes and checksums](https://github.com/s1rd0/BettererPlayer/releases/tag/v1.2.0-dev.2)
+**[Download BettererPlayer-Rust.exe for Windows x64](https://github.com/s1rd0/BettererPlayer/releases/download/v1.2.0-dev.3/BettererPlayer-Rust.exe)** · [Optional ZIP with licenses](https://github.com/s1rd0/BettererPlayer/releases/download/v1.2.0-dev.3/BettererPlayer-Rust-Windows-x64.zip) · [Release notes and checksums](https://github.com/s1rd0/BettererPlayer/releases/tag/v1.2.0-dev.3)
 
 Run the EXE directly. No installer, separate VLC download or adjacent `runtime` folder is required. On first launch the player saves about 90 MiB of engine files in `%LOCALAPPDATA%\BettererPlayer\engines`. It reuses them on later launches and repairs missing or damaged files. This preview is unsigned.
 
@@ -31,6 +31,8 @@ The script prepares `dist/runtime` as a build input and compiles with `--feature
 
 Drop a file onto the window or press `Ctrl+O`. Use `Ctrl+L` for the queue, `Ctrl+P` for preferences, `Ctrl+G` for ShockGlass and `F1` for all shortcuts. Choose English or Polish in **Preferences > General > Interface language**.
 
-[Tests and benchmarks](tests/README.md) · [SVG logo](assets/brand/betterer.svg) · [Mascot](assets/brand/mascot.svg) · [Credits and third-party licenses](ATTRIBUTION.md) · [GPL 3.0](LICENSE)
+Press `Ctrl+P` and open [General > Appearance > App icon](docs/Appearance.png) to switch between the full logo and [blue gradient lettering](docs/Wordmark.png). The player remembers your choice. File Explorer keeps the full icon for the EXE. For a Windows shortcut, open **Properties > Change Icon** and select the second icon in `BettererPlayer-Rust.exe`.
+
+[Tests and benchmarks](tests/README.md) · [SVG logo](assets/brand/betterer.svg) · [Text-only SVG](assets/brand/wordmark.svg) · [Credits and third-party licenses](ATTRIBUTION.md) · [GPL 3.0](LICENSE)
 
 Interface adapted from [VLC Redesign by Juxtopposed](https://www.figma.com/community/file/1691465999134370980/vlc-redesign) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Betterer Player is an independent project.

@@ -252,7 +252,7 @@ impl App {
                 icon,
                 rect(row.x + 7., row.y, 32., row.h),
                 19.,
-                blend(0xaf967c, g.accent, k),
+                blend(g.theme(0xa6a6a6), g.accent, k),
                 1.,
             );
             let extra = self.combo(key);

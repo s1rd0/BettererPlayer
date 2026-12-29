@@ -5,7 +5,7 @@ Betterer Player is an independent project distributed under the [GNU General Pub
 ## Interface
 
 - **Juxtopposed** created [VLC Redesign](https://www.figma.com/community/file/1691465999134370980/vlc-redesign), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The [icon list](assets/nodes.json) maps exports to their Figma nodes. Changes include English and Polish controls, scaling, color choices, compact layouts, interaction states and additional views.
-- The [headphone cat](assets/brand/betterer.svg) is original vector artwork for Betterer Player. Windows and the player use ten transparent PNG sizes rendered from the same SVG. The [full illustration](assets/brand/mascot.svg) adapts the seated pose from the original interface and is rendered directly by Direct2D.
+- The [BPLYR logo](assets/brand/betterer.svg) and [text-only version](assets/brand/wordmark.svg) are original vector drawings based on the project owner's sketch. The player renders large logos with Direct2D and includes ten PNG sizes of each design for Windows.
 - [Inter](https://github.com/rsms/inter) by Rasmus Andersson and contributors. The bundled Regular font uses the [SIL Open Font License 1.1](licenses/OFL-Inter.txt).
 - Windows supplies system symbols at runtime. The package contains no Windows font files.
 

@@ -98,10 +98,25 @@ fn native_views() -> Result<()> {
     let _com = engine::Apartment::new();
     let (mut app, mut g) = make(std::env::var_os("BP_WARP").is_some())?;
     snap(&mut app, &mut g, "player")?;
+    app.show(Panel::Prefs, 0, Rect::default());
+    app.render(&mut g)?;
+    click(&mut app, &mut g, A::Value(P::TextIcon, 1), false)?;
+    assert!(app.prefs.on(P::TextIcon) && g.text_icon);
+    app.setting(P::Language, 2);
+    snap(&mut app, &mut g, "icon-choice")?;
+    app.setting(P::Language, 1);
+    app.hide(true);
+    snap(&mut app, &mut g, "wordmark")?;
     let theme = app.prefs[P::Theme];
     app.prefs.set(P::Theme, 1);
     g.resize(1100, 650, 1.25)?;
     snap(&mut app, &mut g, "player-light")?;
+    app.show(Panel::Prefs, 0, Rect::default());
+    app.render(&mut g)?;
+    click(&mut app, &mut g, A::Value(P::TextIcon, 0), false)?;
+    assert!(!app.prefs.on(P::TextIcon) && !g.text_icon);
+    snap(&mut app, &mut g, "light-preferences")?;
+    app.hide(true);
     app.prefs.set(P::Theme, theme);
     g.resize(1280, 720, 1.)?;
     // Use a neutral example folder in welcome screenshots on every host.
@@ -161,7 +176,7 @@ fn native_views() -> Result<()> {
     snap(&mut app, &mut g, "gallery")?;
     app.toggle_side(false);
     app.side.expanded = false;
-    settings::language(2);
+    app.setting(P::Language, 2);
     g.resize(640, 420, 1.)?;
     for p in [
         Panel::Menu,
@@ -188,7 +203,9 @@ fn native_views() -> Result<()> {
     }
     app.show(Panel::Prefs, 0, Rect::default());
     snap(&mut app, &mut g, "small")?;
-    settings::language(1);
+    click(&mut app, &mut g, A::Value(P::TextIcon, 1), false)?;
+    assert!(g.text_icon);
+    app.setting(P::Language, 1);
     Ok(())
 }
 

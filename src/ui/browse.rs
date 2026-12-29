@@ -476,7 +476,13 @@ impl App {
                 let width = (g.measure(&name, 14.) + 8.).min(path.right() - x - 28.);
                 let item = rect(x, y, width, 34.);
                 let k = self.react(A::Crumb(i), item, &name);
-                g.text(&name, item, 14., blend(0xe9e9e9, g.accent, k), Center);
+                g.text(
+                    &name,
+                    item,
+                    14.,
+                    blend(g.theme(0xe9e9e9), g.accent, k),
+                    Center,
+                );
                 x += width;
                 if i + 1 < self.browser.trail.len() {
                     g.glyph(0xe76c, rect(x, y, 16., 34.), 10., 0x797979, 1.);
@@ -602,7 +608,7 @@ impl App {
             let on = self.browser.selected.contains(&i);
             let k = self.react(A::File(i), row, &name);
             if on {
-                g.fill(row, blend(0x121212, g.accent, 0.22), 5., 1.)
+                g.fill(row, blend(g.theme(0x121212), g.accent, 0.16), 5., 1.)
             } else if k > 0. {
                 g.fill(row, 0x232323, 5., k)
             }

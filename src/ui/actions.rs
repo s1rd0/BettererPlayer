@@ -161,6 +161,7 @@ impl App {
                 P::GlassPower,
                 P::MotionTime,
                 P::Accent,
+                P::TextIcon,
                 P::Contrast,
                 P::Theme,
                 P::UiScale,
